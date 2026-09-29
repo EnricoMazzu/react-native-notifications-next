@@ -53,6 +53,8 @@ static NSDictionary *_initialNotification = nil;
                     [[UIApplication sharedApplication] registerForRemoteNotifications];
                 });
             } else if (error) {
+                // Spec: EventEmitter<{code:[number]; domain:[string]; localizedDescription:[string]}>
+                // Codegen generates: emitOnRemoteNotificationsRegistrationFailed:(double)code domain:(NSString*)domain localizedDescription:(NSString*)localizedDescription
                 [self emitOnRemoteNotificationsRegistrationFailed:(double)error.code
                                                           domain:error.domain
                                             localizedDescription:error.localizedDescription];
@@ -145,12 +147,9 @@ static NSDictionary *_initialNotification = nil;
     NSString *identifier   = notification.request.identifier;
     NSDictionary *payload  = [NotificationsNext payloadFromUserInfo:userInfo identifier:identifier];
 
-    [self emitOnNotificationReceivedForeground:payload[@"identifier"]
-                                         title:payload[@"title"]
-                                          body:payload[@"body"]
-                                         sound:payload[@"sound"]
-                                         badge:payload[@"badge"]
-                                       payload:payload[@"payload"]];
+    // Spec: EventEmitter<{notification: readonly [NotificationPayload]}>
+    // Codegen generates: emitOnNotificationReceivedForeground:(NSDictionary *)notification
+    [self emitOnNotificationReceivedForeground:payload];
 
     // Do not show banner/alert when app is in foreground — JS side decides
     completionHandler(UNNotificationPresentationOptionNone);
@@ -165,12 +164,13 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
     NSString *identifier   = response.notification.request.identifier;
     NSDictionary *payload  = [NotificationsNext payloadFromUserInfo:userInfo identifier:identifier];
 
-    [self emitOnNotificationOpened:payload[@"identifier"]
-                             title:payload[@"title"]
-                              body:payload[@"body"]
-                             sound:payload[@"sound"]
-                             badge:payload[@"badge"]
-                           payload:payload[@"payload"]];
+    if (sharedInstance != nil) {
+        // App was in background — JS bridge ready, emit immediately
+        [sharedInstance emitOnNotificationOpened:payload];
+    } else {
+        // App was killed — JS bridge not ready yet; store for getInitialNotification()
+        _initialNotification = userInfo;
+    }
 
     completionHandler();
 }

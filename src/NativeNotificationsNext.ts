@@ -1,5 +1,5 @@
-import { TurboModuleRegistry, type TurboModule } from 'react-native';
-import type { EventEmitter } from 'react-native/Libraries/Types/CodegenTypes';
+import { TurboModuleRegistry } from 'react-native';
+import type { TurboModule, EventEmitter } from 'react-native';
 
 // ---------------------------------------------------------------------------
 // Tipi condivisi
@@ -7,7 +7,8 @@ import type { EventEmitter } from 'react-native/Libraries/Types/CodegenTypes';
 
 /**
  * Campi comuni del payload notifica, normalizzati dalla libreria.
- * I dati custom FCM/APNs sono in `payload`.
+ * `payload` contiene i dati custom FCM (Android) o APNs userInfo (iOS).
+ * Codegen non supporta index signatures ({[key:string]:string}) — si usa Object.
  */
 export type NotificationPayload = {
   identifier: string;
@@ -15,8 +16,7 @@ export type NotificationPayload = {
   body?: string;
   sound?: string;
   badge?: number;
-  /** Dati custom del payload FCM (Android) o APNs userInfo (iOS). */
-  payload: { [key: string]: string };
+  payload: Object;
 };
 
 /** Parametri per la creazione di un canale Android. */
@@ -31,17 +31,23 @@ export type NotificationChannelSpec = {
 // ---------------------------------------------------------------------------
 // Spec
 // ---------------------------------------------------------------------------
+//
+// EventEmitter<T> richiede T extends Readonly<Record<string, readonly Object[]>>.
+// Ogni valore deve essere una tuple readonly — non il tipo scalare diretto.
+// Per i payload scalari si usa {campo: readonly [Tipo]}.
+// Per NotificationPayload si usa {notification: readonly [NotificationPayload]}
+// in modo da riusare il tipo senza duplicare i campi.
 
 export interface Spec extends TurboModule {
   // ── Events ────────────────────────────────────────────────────────────────
 
   /**
    * Emesso quando il token FCM (Android) o APNs (iOS) è disponibile o aggiornato.
-   * Android: FirebaseMessaging.getToken() → DeviceEventManagerModule.
+   * Android: FirebaseMessaging.getToken() → emitter.
    * iOS:     AppDelegate.didRegisterForRemoteNotificationsWithDeviceToken.
    */
   readonly onRemoteNotificationsRegistered: EventEmitter<{
-    deviceToken: string;
+    deviceToken: readonly [string];
   }>;
 
   /**
@@ -50,38 +56,44 @@ export interface Spec extends TurboModule {
    * iOS:     AppDelegate.didFailToRegisterForRemoteNotificationsWithError.
    */
   readonly onRemoteNotificationsRegistrationFailed: EventEmitter<{
-    code: number;
-    domain: string;
-    localizedDescription: string;
+    code: readonly [number];
+    domain: readonly [string];
+    localizedDescription: readonly [string];
   }>;
 
   /**
    * Emesso quando arriva una notifica con l'app in foreground.
-   * Android: FcmService.onMessageReceived → isAppVisible() == true.
+   * Android: FcmService.onMessageReceived → isModuleActive() == true.
    * iOS:     userNotificationCenter:willPresentNotification:.
    */
-  readonly onNotificationReceivedForeground: EventEmitter<NotificationPayload>;
+  readonly onNotificationReceivedForeground: EventEmitter<{
+    notification: readonly [NotificationPayload];
+  }>;
 
   /**
    * Emesso quando l'utente tocca una notifica (app in background o killed).
-   * Android: PushNotification.notifyOpenedToJS() / onNewIntent().
+   * Android: onNewIntent / handleIntent().
    * iOS:     userNotificationCenter:didReceiveNotificationResponse:.
    */
-  readonly onNotificationOpened: EventEmitter<NotificationPayload>;
+  readonly onNotificationOpened: EventEmitter<{
+    notification: readonly [NotificationPayload];
+  }>;
 
   /**
    * Emesso quando arriva una notifica con l'app in background.
-   * Registrato per conformità API — handler no-op nel progetto consumer.
-   * Non viene mai invocato su iOS (nessun uso di content-available:1).
-   * Android: postNotification() + notifyReceivedBackgroundToJS().
+   * Handler no-op nel progetto consumer — registrato per conformità API.
+   * Non invocato su iOS (nessun uso di content-available:1).
+   * Android: onMessageReceived → background path.
    */
-  readonly onNotificationReceivedBackground: EventEmitter<NotificationPayload>;
+  readonly onNotificationReceivedBackground: EventEmitter<{
+    notification: readonly [NotificationPayload];
+  }>;
 
   // ── Registrazione ─────────────────────────────────────────────────────────
 
   /**
    * Avvia la registrazione push.
-   * Android: avvia il service FCM → FirebaseMessaging.getToken().
+   * Android: FirebaseMessaging.getToken().
    * iOS:     UNUserNotificationCenter.requestAuthorizationWithOptions + registerForRemoteNotifications.
    */
   registerRemoteNotifications(): void;
@@ -92,7 +104,7 @@ export interface Spec extends TurboModule {
    * Restituisce la notifica che ha aperto l'app da killed, o null.
    * Il valore viene consumato e azzerato alla prima lettura.
    * Android: InitialNotificationHolder.
-   * iOS:     RNNotificationsStore (da launchOptions).
+   * iOS:     _initialNotification (da launchOptions / didReceiveNotificationResponse cold start).
    */
   getInitialNotification(): Promise<NotificationPayload | null>;
 
@@ -101,51 +113,25 @@ export interface Spec extends TurboModule {
   /**
    * Verifica se le notifiche push sono abilitate per l'app.
    * Android: NotificationManagerCompat.areNotificationsEnabled().
-   * iOS:     UNUserNotificationCenter.getNotificationSettings
-   *          (true se alert, sound o badge abilitato).
+   * iOS:     UNNotificationSettings — true se alert, sound o badge abilitato.
    */
   isRegisteredForRemoteNotifications(): Promise<boolean>;
 
   // ── Canali Android (API 26+ / Android 8+) ─────────────────────────────────
 
-  /**
-   * Crea il canale se non esiste già (idempotente).
-   * NotificationManager.createNotificationChannel().
-   * No-op su API < 26.
-   * @platform android
-   */
+  /** Crea il canale se non esiste (idempotente). No-op su API < 26. @platform android */
   setNotificationChannel(channel: NotificationChannelSpec): void;
 
-  /**
-   * Verifica se un canale esiste.
-   * NotificationManager.getNotificationChannel(id) != null.
-   * Restituisce false su API < 26.
-   * @platform android
-   */
+  /** true se il canale esiste. false su API < 26. @platform android */
   channelExists(channelId: string): Promise<boolean>;
 
-  /**
-   * Verifica se un canale è bloccato dall'utente.
-   * channel.getImportance() == IMPORTANCE_NONE.
-   * Restituisce false su API < 26.
-   * @platform android
-   */
+  /** true se il canale è bloccato dall'utente (IMPORTANCE_NONE). false su API < 26. @platform android */
   channelBlocked(channelId: string): Promise<boolean>;
 
-  /**
-   * Restituisce la lista degli ID di tutti i canali registrati.
-   * NotificationManager.getNotificationChannels() → getId().
-   * Restituisce array vuoto su API < 26.
-   * @platform android
-   */
+  /** Lista degli ID di tutti i canali. Array vuoto su API < 26. @platform android */
   getChannels(): Promise<ReadonlyArray<string>>;
 
-  /**
-   * Elimina un canale.
-   * NotificationManager.deleteNotificationChannel(id).
-   * No-op su API < 26.
-   * @platform android
-   */
+  /** Elimina il canale. No-op su API < 26. @platform android */
   deleteChannel(channelId: string): void;
 
   // ── iOS only ──────────────────────────────────────────────────────────────
@@ -153,7 +139,7 @@ export interface Spec extends TurboModule {
   /**
    * Invalida il token APNs corrente.
    * UIApplication.unregisterForRemoteNotifications().
-   * Il permesso utente in Settings.app resta invariato.
+   * Il permesso in Settings.app resta invariato.
    * @platform ios
    */
   abandonPermissions(): void;

@@ -72,25 +72,27 @@ No-op. Il metodo è iOS-only nella spec (`@platform ios`) ma viene generato anch
 
 ---
 
-## Firme Codegen — da verificare
+## Firme Codegen Android — da verificare
 
-> Dopo il primo `yarn prepare` (che esegue Codegen), verificare le firme dei metodi `emitOnXxx` generati in `NativeNotificationsNextSpec` (in `android/build/generated/`).
+> Dopo il primo `yarn prepare` (o build Android), verificare le firme dei metodi `emitOnXxx` generati in `NativeNotificationsNextSpec` (in `android/build/generated/`).
 
-Le assunzioni correnti in `NotificationsNextModule.kt`:
+Assunzioni correnti derivate dalla spec aggiornata (`EventEmitter<{key: readonly [Type]}>`):
 
-| Metodo emitter | Firma assunta |
-|---|---|
-| `emitOnRemoteNotificationsRegistered` | `(deviceToken: String)` |
-| `emitOnRemoteNotificationsRegistrationFailed` | `(code: Double, domain: String, localizedDescription: String)` |
-| `emitOnNotificationReceivedForeground` | `(identifier: String, title: String?, body: String?, sound: String?, badge: Double?, payload: ReadableMap)` |
-| `emitOnNotificationOpened` | stessa di foreground |
-| `emitOnNotificationReceivedBackground` | stessa di foreground |
+| Metodo emitter | Firma assunta | Deriva da spec |
+|---|---|---|
+| `emitOnRemoteNotificationsRegistered` | `(deviceToken: String)` | `{deviceToken: readonly [string]}` |
+| `emitOnRemoteNotificationsRegistrationFailed` | `(code: Double, domain: String, localizedDescription: String)` | `{code: readonly [number]; domain: readonly [string]; localizedDescription: readonly [string]}` |
+| `emitOnNotificationReceivedForeground` | `(notification: ReadableMap)` | `{notification: readonly [NotificationPayload]}` |
+| `emitOnNotificationOpened` | `(notification: ReadableMap)` | stessa di foreground |
+| `emitOnNotificationReceivedBackground` | `(notification: ReadableMap)` | stessa di foreground |
 
 Se le firme generate differiscono, l'aggiornamento è localizzato ai metodi `onTokenReceived`, `onForegroundNotification`, `onNotificationOpened`, `onBackgroundNotification` in `NotificationsNextModule.kt`.
 
 ---
 
 ## Setup richiesto dall'app consumer (Android)
+
+> **Nessuna modifica a `MainActivity` richiesta.** Il modulo registra `ActivityEventListener` in autonomia tramite `reactApplicationContext.addActivityEventListener` — gestisce `onNewIntent` e il cold-start internamente.
 
 Vedere anche `react-native-notifications-api-usage.md` in AppHubFE per il dettaglio completo.
 
@@ -99,14 +101,18 @@ Vedere anche `react-native-notifications-api-usage.md` in AppHubFE per il dettag
    ```gradle
    classpath 'com.google.gms:google-services:4.4.2'
    ```
-3. **`build.gradle` (app)** — apply plugin e Firebase BOM:
+3. **`build.gradle` (app)** — apply plugin:
    ```gradle
    apply plugin: 'com.google.gms.google-services'
    ```
-4. **`AndroidManifest.xml`** — il manifest del modulo già dichiara `NotificationsNextFcmService`. Il consumer non deve ridichiararlo, a meno che non voglia estenderlo con `AppHubFcmToken` (vedi sotto).
-5. **FCM token personalizzato (opzionale)**: se l'app consumer ha bisogno di logica custom sul token (es. `deleteTokenBeforeRefresh` come in AppHubFE), deve:
+4. **`AndroidManifest.xml`** — il manifest del modulo dichiara già `NotificationsNextFcmService`. Il consumer non deve ridichiararlo, a meno che non voglia estenderlo (vedi sotto).
+5. **FCM token personalizzato (opzionale)**: se il consumer ha bisogno di logica custom sul token (es. `deleteTokenBeforeRefresh` come in AppHubFE):
    - Estendere `NotificationsNextFcmService` o implementare la propria `FirebaseMessagingService`
    - Chiamare `NotificationsNextEmitter.emitTokenRegistered(token)` dopo aver ottenuto il nuovo token
+
+### Icona notifica Android
+
+`postNotification()` usa `android.R.drawable.ic_dialog_info` come placeholder per la small icon. In produzione il consumer deve fornire la propria icona. Il modo consigliato è estendere `NotificationsNextFcmService` e fare override del metodo (da aggiungere come punto di estensione in una versione futura), oppure fornire la risorsa `@drawable/ic_notification` nel progetto.
 
 ---
 
@@ -220,3 +226,28 @@ func application(_ application: UIApplication,
 
 2. **`Info.plist`** — nessuna chiave extra richiesta; i permessi push vengono richiesti a runtime via `UNUserNotificationCenter`.
 3. **Capability Xcode** — abilitare `Push Notifications` nelle Signing & Capabilities del target.
+
+---
+
+## Stato compilazione
+
+### Logicamente completo ✅
+
+Tutta la logica è implementata su entrambe le piattaforme: token, canali, cold-start, tap da background, foreground notification, facade JS.
+
+### Blocchi prima della compilazione
+
+| Blocco | Piattaforma | Come sbloccare |
+|---|---|---|
+| `NativeNotificationsNextSpec` non esiste | Android + iOS | `yarn install` + `yarn prepare` (Codegen) |
+| `JS::NativeNotificationsNext::NotificationChannelSpec` non definito | iOS | `pod install` + build Xcode (Codegen genera il tipo C++) |
+| Firme `emitOnXxx(...)` da verificare | Android + iOS | vedere sezioni "Firme Codegen" sopra — aggiustare se Codegen genera firme diverse |
+
+### Icona notifica Android (limitazione nota)
+
+La small icon di `postNotification()` usa `android.R.drawable.ic_dialog_info` come placeholder. Il consumer deve fornire la propria icona (vedere sezione Setup Android sopra).
+
+### Cosa NON richiede setup nel consumer
+
+- **Android `MainActivity`** — nessuna modifica richiesta. Il modulo gestisce `onNewIntent` e il cold-start tramite `ActivityEventListener` registrato in autonomia.
+- **iOS `AppDelegate.swift`** — richiede i 4 hook statici documentati nella sezione Setup iOS. Stesso pattern della libreria originale.

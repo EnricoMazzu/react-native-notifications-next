@@ -1,6 +1,12 @@
-export { default } from './NativeNotificationsNext';
+export { Notifications } from './Notifications';
 export type {
-  Spec,
   NotificationPayload,
   NotificationChannelSpec,
-} from './NativeNotificationsNext';
+  Registered,
+  RegistrationError,
+  EventSubscription,
+} from './Notifications';
+
+// Raw TurboModule — per accesso diretto alla spec se necessario
+export { default as NativeNotificationsNext } from './NativeNotificationsNext';
+export type { Spec } from './NativeNotificationsNext';
