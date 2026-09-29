@@ -1,0 +1,222 @@
+# Implementation Notes — react-native-notifications-next
+
+Decisioni architetturali, note di implementazione e cose da verificare durante lo sviluppo.
+
+---
+
+## Android
+
+### Architettura
+
+```
+JS / TurboModule JS bridge
+        │
+        ▼
+NotificationsNextModule.kt   ← TurboModule (estende NativeNotificationsNextSpec generata da Codegen)
+        │                       registerRemoteNotifications, canali, isRegistered, emit wrappers
+        │ registra/rimuove
+        ▼
+NotificationsNextEmitter.kt  ← Singleton statico (WeakReference al modulo)
+        ▲                       bridge tra FCM service e TurboModule
+        │ notifica eventi
+        │
+NotificationsNextFcmService.kt  ← FirebaseMessagingService
+        │                          onNewToken → emitTokenRegistered
+        │                          onMessageReceived → foreground o background path
+        │
+InitialNotificationHolder.kt  ← Singleton — cold start
+                                  FcmService.onMessageReceived scrive qui se app in background
+                                  getInitialNotification() legge e azzera una volta sola
+```
+
+### Flusso token FCM
+
+1. JS chiama `registerRemoteNotifications()`
+2. `FirebaseMessaging.getInstance().token` richiede il token
+3. `onComplete`: successo → `NotificationsNextEmitter.emitTokenRegistered(token)` → `emitOnRemoteNotificationsRegistered`
+4. `onComplete`: fallimento → `NotificationsNextEmitter.emitTokenRegistrationFailed(...)` → `emitOnRemoteNotificationsRegistrationFailed`
+5. Token renewal futuro: `NotificationsNextFcmService.onNewToken` → stesso path
+
+### Flusso notifica in foreground
+
+1. FCM riceve `onMessageReceived`
+2. `NotificationsNextEmitter.isModuleActive()` → `true` (modulo inizializzato, React attivo)
+3. `emitForegroundNotification(...)` → `NotificationsNextModule.onForegroundNotification(...)` → `emitOnNotificationReceivedForeground`
+4. **Nessuna notifica locale postata** — la notifica viene consegnata direttamente a JS
+
+### Flusso notifica in background / killed
+
+1. FCM riceve `onMessageReceived`
+2. `NotificationsNextEmitter.isModuleActive()` → `false` (nessun modulo attivo)
+3. Il payload viene scritto in `InitialNotificationHolder`
+4. `emitBackgroundNotification(...)` → tentativo emissione (no-op se modulo non attivo)
+5. Al prossimo cold start: `getInitialNotification()` legge `InitialNotificationHolder.getAndClear()`
+
+> **Limitazione nota**: la detection foreground/background è basata sul fatto che il modulo sia stato inizializzato. Non distingue "app in foreground visibile" da "app in background con React attivo". Per il caso d'uso di AppHubFE (handler background no-op) questo è sufficiente. Se in futuro serve una detection precisa, usare `ProcessLifecycleOwner` dal lifecycle-process artifact.
+
+### Canali Android (API 26+)
+
+Tutti i metodi dei canali hanno guard su `Build.VERSION.SDK_INT < Build.VERSION_CODES.O` e ritornano valori neutri su API < 26 (false, array vuoto, no-op). Questo replica il comportamento del patch originale di react-native-notifications.
+
+| Metodo | Comportamento su API < 26 |
+|---|---|
+| `setNotificationChannel` | no-op |
+| `channelExists` | `false` |
+| `channelBlocked` | `false` |
+| `getChannels` | array vuoto |
+| `deleteChannel` | no-op |
+
+### `abandonPermissions` su Android
+
+No-op. Il metodo è iOS-only nella spec (`@platform ios`) ma viene generato anche sulla classe base Android dal Codegen. L'implementazione è intenzionalmente vuota.
+
+---
+
+## Firme Codegen — da verificare
+
+> Dopo il primo `yarn prepare` (che esegue Codegen), verificare le firme dei metodi `emitOnXxx` generati in `NativeNotificationsNextSpec` (in `android/build/generated/`).
+
+Le assunzioni correnti in `NotificationsNextModule.kt`:
+
+| Metodo emitter | Firma assunta |
+|---|---|
+| `emitOnRemoteNotificationsRegistered` | `(deviceToken: String)` |
+| `emitOnRemoteNotificationsRegistrationFailed` | `(code: Double, domain: String, localizedDescription: String)` |
+| `emitOnNotificationReceivedForeground` | `(identifier: String, title: String?, body: String?, sound: String?, badge: Double?, payload: ReadableMap)` |
+| `emitOnNotificationOpened` | stessa di foreground |
+| `emitOnNotificationReceivedBackground` | stessa di foreground |
+
+Se le firme generate differiscono, l'aggiornamento è localizzato ai metodi `onTokenReceived`, `onForegroundNotification`, `onNotificationOpened`, `onBackgroundNotification` in `NotificationsNextModule.kt`.
+
+---
+
+## Setup richiesto dall'app consumer (Android)
+
+Vedere anche `react-native-notifications-api-usage.md` in AppHubFE per il dettaglio completo.
+
+1. **`google-services.json`** nella directory `android/app/`
+2. **`build.gradle` (root)** — Google Services plugin:
+   ```gradle
+   classpath 'com.google.gms:google-services:4.4.2'
+   ```
+3. **`build.gradle` (app)** — apply plugin e Firebase BOM:
+   ```gradle
+   apply plugin: 'com.google.gms.google-services'
+   ```
+4. **`AndroidManifest.xml`** — il manifest del modulo già dichiara `NotificationsNextFcmService`. Il consumer non deve ridichiararlo, a meno che non voglia estenderlo con `AppHubFcmToken` (vedi sotto).
+5. **FCM token personalizzato (opzionale)**: se l'app consumer ha bisogno di logica custom sul token (es. `deleteTokenBeforeRefresh` come in AppHubFE), deve:
+   - Estendere `NotificationsNextFcmService` o implementare la propria `FirebaseMessagingService`
+   - Chiamare `NotificationsNextEmitter.emitTokenRegistered(token)` dopo aver ottenuto il nuovo token
+
+---
+
+## iOS
+
+### Architettura
+
+```
+AppDelegate.swift (consumer)
+        │  chiama metodi statici +[NotificationsNext ...]
+        ▼
+NotificationsNext.mm   ← TurboModule ObjC++ (NativeNotificationsNextSpec + UNUserNotificationCenterDelegate)
+        │  emitOnXxx(...) — metodi generati da Codegen sul protocollo
+        ▼
+JS / React Native bridge
+```
+
+A differenza di Android (dove il FCM service gira in un processo separato), su iOS tutti gli eventi passano attraverso i callback del sistema che vengono già consegnati al thread principale o all'AppDelegate. Il modulo usa un pattern `sharedInstance` statico per ricevere le chiamate statiche dall'AppDelegate.
+
+### Flusso token APNs
+
+1. JS chiama `registerRemoteNotifications()`
+2. `UNUserNotificationCenter.requestAuthorizationWithOptions` — chiede il permesso all'utente
+3. Se concesso → `UIApplication.registerForRemoteNotifications` (main thread)
+4. iOS consegna il token a `AppDelegate.didRegisterForRemoteNotificationsWithDeviceToken`
+5. AppDelegate chiama `+[NotificationsNext application:didRegisterForRemoteNotificationsWithDeviceToken:]`
+6. Il metodo statico converte `NSData → hex string` e chiama `emitOnRemoteNotificationsRegistered(token)`
+
+### Flusso notifica in foreground
+
+1. iOS consegna la notifica a `userNotificationCenter:willPresentNotification:withCompletionHandler:`
+2. Il modulo chiama `emitOnNotificationReceivedForeground(...)` con il payload normalizzato
+3. `completionHandler(UNNotificationPresentationOptionNone)` — nessun banner mostrato automaticamente, la decisione è a carico di JS
+
+### Flusso tap notifica (background → foreground)
+
+1. L'utente tocca la notifica nel centro notifiche
+2. iOS chiama `userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:`
+3. Il modulo chiama `emitOnNotificationOpened(...)` con il payload
+
+### Cold start (app killed → tap notifica)
+
+1. `AppDelegate.application:didFinishLaunchingWithOptions:` riceve `UIApplicationLaunchOptionsRemoteNotificationKey`
+2. AppDelegate chiama `+[NotificationsNext setInitialNotification:userInfo]` **prima** che la bridge JS sia pronta
+3. Quando JS è pronto e chiama `getInitialNotification()`, il modulo svuota e restituisce il payload salvato
+
+### `isRegisteredForRemoteNotifications` — differenza rispetto a UIKit
+
+Usa `UNNotificationSettings` invece del flag UIKit `isRegisteredForRemoteNotifications`. Restituisce `true` se **almeno uno** tra alert, sound e badge è abilitato. Questo è leggermente più permissivo: un'app con solo badge abilitato viene considerata registrata (allineato al comportamento della lib originale).
+
+### Android-only stubs su iOS
+
+Codegen genera i metodi `setNotificationChannel`, `channelExists`, `channelBlocked`, `getChannels`, `deleteChannel` anche per iOS (il `@platform android` nella spec è solo un commento doc, non una direttiva Codegen). Tutti sono implementati come no-op / return vuoto.
+
+---
+
+## Firme Codegen iOS — da verificare
+
+> Dopo `pod install` + build, verificare le firme dei metodi `emitOnXxx` nel protocollo generato `NativeNotificationsNextSpec.h` (in `build/generated/ios/` o nel DerivedData).
+
+Assunzioni correnti in `NotificationsNext.mm`:
+
+| Metodo emitter | Firma assunta |
+|---|---|
+| `emitOnRemoteNotificationsRegistered:` | `(NSString *)deviceToken` |
+| `emitOnRemoteNotificationsRegistrationFailed:domain:localizedDescription:` | `(double)code, (NSString *)domain, (NSString *)localizedDescription` |
+| `emitOnNotificationReceivedForeground:title:body:sound:badge:payload:` | `(NSString *)identifier, (NSString *)title, (NSString *)body, (NSString *)sound, (NSNumber *)badge, (NSDictionary *)payload` |
+| `emitOnNotificationOpened:title:body:sound:badge:payload:` | stessa di foreground |
+| `emitOnNotificationReceivedBackground:title:body:sound:badge:payload:` | stessa di foreground |
+
+La firma di `setNotificationChannel:` usa il tipo generato `JS::NativeNotificationsNext::NotificationChannelSpec &`. Se Codegen genera un tipo diverso, aggiornare solo quella firma nello stub.
+
+---
+
+## Setup richiesto dall'app consumer (iOS)
+
+1. **`AppDelegate.swift`** — aggiungere i quattro hook:
+
+```swift
+// Token APNs
+func application(_ application: UIApplication,
+                 didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+    NotificationsNext.application(application,
+        didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)
+}
+
+func application(_ application: UIApplication,
+                 didFailToRegisterForRemoteNotificationsWithError error: Error) {
+    NotificationsNext.application(application,
+        didFailToRegisterForRemoteNotificationsWithError: error)
+}
+
+// Background remote notification (content-available:1)
+func application(_ application: UIApplication,
+                 didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                 fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+    NotificationsNext.didReceiveRemoteNotification(userInfo,
+        withCompletionHandler: completionHandler)
+}
+
+// Cold start
+func application(_ application: UIApplication,
+                 didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+    if let remoteNotification = launchOptions?[.remoteNotification] as? [AnyHashable: Any] {
+        NotificationsNext.setInitialNotification(remoteNotification)
+    }
+    // ... resto del setup
+    return true
+}
+```
+
+2. **`Info.plist`** — nessuna chiave extra richiesta; i permessi push vengono richiesti a runtime via `UNUserNotificationCenter`.
+3. **Capability Xcode** — abilitare `Push Notifications` nelle Signing & Capabilities del target.
