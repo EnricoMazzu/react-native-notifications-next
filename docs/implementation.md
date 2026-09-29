@@ -70,19 +70,34 @@ Tutti i metodi dei canali hanno guard su `Build.VERSION.SDK_INT < Build.VERSION_
 
 No-op. Il metodo è iOS-only nella spec (`@platform ios`) ma viene generato anche sulla classe base Android dal Codegen. L'implementazione è intenzionalmente vuota.
 
+### TurboModule eager init — perché è necessario
+
+I TurboModule si inizializzano **lazily**: `initialize()` viene chiamato solo quando JS accede al modulo per la prima volta. Il problema:
+
+1. L'app è in background
+2. L'utente tocca una notifica → `onNewIntent` arriva sull'Activity
+3. Se JS non ha ancora acceduto al modulo, `ActivityEventListener` non è registrato
+4. L'evento `onNotificationOpened` viene perso
+
+**Fix**: `needsEagerInit = true` in `NotificationsNextPackage` forza l'inizializzazione del modulo all'avvio del bridge, esattamente come accadeva con i NativeModule legacy (Old Architecture). Il trade-off è un lieve aumento dello startup time, accettabile per un modulo sempre in uso come le notifiche.
+
+La patch originale di `react-native-notifications` affrontava il problema speculare con `hasActiveReactInstance()` in `JsIOHelper` — proteggendosi dall'emettere eventi quando il bridge non era ancora pronto. `needsEagerInit = true` risolve invece il caso in cui il bridge è pronto ma il modulo lazy non è ancora stato creato.
+
 ---
 
 ## Firme Codegen Android — da verificare
 
 > Dopo il primo `yarn prepare` (o build Android), verificare le firme dei metodi `emitOnXxx` generati in `NativeNotificationsNextSpec` (in `android/build/generated/`).
 
-Assunzioni correnti derivate dalla spec aggiornata (`EventEmitter<{key: readonly [Type]}>`):
+**Nota sul tipo `EventEmitter`**: nella spec si usa `EventEmitter` da `react-native/Libraries/Types/CodegenTypes`, non quello di `react-native`. Il primo è un **type alias puro** (`type EventEmitter<T> = T`) senza constraint — è quello che Codegen legge. Il secondo è la classe `NativeEventEmitter` (con constraint `Record<string, readonly Object[]>`) — sbagliato per le spec.
+
+Assunzioni correnti derivate dalla spec (`EventEmitter<{field: Type}>`):
 
 | Metodo emitter | Firma assunta | Deriva da spec |
 |---|---|---|
-| `emitOnRemoteNotificationsRegistered` | `(deviceToken: String)` | `{deviceToken: readonly [string]}` |
-| `emitOnRemoteNotificationsRegistrationFailed` | `(code: Double, domain: String, localizedDescription: String)` | `{code: readonly [number]; domain: readonly [string]; localizedDescription: readonly [string]}` |
-| `emitOnNotificationReceivedForeground` | `(notification: ReadableMap)` | `{notification: readonly [NotificationPayload]}` |
+| `emitOnRemoteNotificationsRegistered` | `(deviceToken: String)` | `{deviceToken: string}` |
+| `emitOnRemoteNotificationsRegistrationFailed` | `(code: Double, domain: String, localizedDescription: String)` | `{code: number; domain: string; localizedDescription: string}` |
+| `emitOnNotificationReceivedForeground` | `(notification: ReadableMap)` | `{notification: NotificationPayload}` → campo oggetto → singola mappa |
 | `emitOnNotificationOpened` | `(notification: ReadableMap)` | stessa di foreground |
 | `emitOnNotificationReceivedBackground` | `(notification: ReadableMap)` | stessa di foreground |
 
@@ -173,15 +188,15 @@ Codegen genera i metodi `setNotificationChannel`, `channelExists`, `channelBlock
 
 > Dopo `pod install` + build, verificare le firme dei metodi `emitOnXxx` nel protocollo generato `NativeNotificationsNextSpec.h` (in `build/generated/ios/` o nel DerivedData).
 
-Assunzioni correnti in `NotificationsNext.mm`:
+Assunzioni correnti in `NotificationsNext.mm` — derivate dalla spec con Codegen `EventEmitter` (alias puro, no constraint):
 
-| Metodo emitter | Firma assunta |
-|---|---|
-| `emitOnRemoteNotificationsRegistered:` | `(NSString *)deviceToken` |
-| `emitOnRemoteNotificationsRegistrationFailed:domain:localizedDescription:` | `(double)code, (NSString *)domain, (NSString *)localizedDescription` |
-| `emitOnNotificationReceivedForeground:title:body:sound:badge:payload:` | `(NSString *)identifier, (NSString *)title, (NSString *)body, (NSString *)sound, (NSNumber *)badge, (NSDictionary *)payload` |
-| `emitOnNotificationOpened:title:body:sound:badge:payload:` | stessa di foreground |
-| `emitOnNotificationReceivedBackground:title:body:sound:badge:payload:` | stessa di foreground |
+| Metodo emitter | Firma assunta | Deriva da spec |
+|---|---|---|
+| `emitOnRemoteNotificationsRegistered:` | `(NSString *)deviceToken` | `{deviceToken: string}` |
+| `emitOnRemoteNotificationsRegistrationFailed:domain:localizedDescription:` | `(double)code, (NSString *)domain, (NSString *)localizedDescription` | `{code: number; domain: string; localizedDescription: string}` |
+| `emitOnNotificationReceivedForeground:` | `(NSDictionary *)notification` | `{notification: NotificationPayload}` → campo oggetto → singola dict |
+| `emitOnNotificationOpened:` | `(NSDictionary *)notification` | stessa di foreground |
+| `emitOnNotificationReceivedBackground:` | `(NSDictionary *)notification` | stessa di foreground |
 
 La firma di `setNotificationChannel:` usa il tipo generato `JS::NativeNotificationsNext::NotificationChannelSpec &`. Se Codegen genera un tipo diverso, aggiornare solo quella firma nello stub.
 

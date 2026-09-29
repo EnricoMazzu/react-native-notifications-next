@@ -1,5 +1,6 @@
 import { TurboModuleRegistry } from 'react-native';
-import type { TurboModule, EventEmitter } from 'react-native';
+import type { TurboModule } from 'react-native';
+import type { EventEmitter } from 'react-native/Libraries/Types/CodegenTypes';
 
 // ---------------------------------------------------------------------------
 // Tipi condivisi
@@ -32,11 +33,14 @@ export type NotificationChannelSpec = {
 // Spec
 // ---------------------------------------------------------------------------
 //
-// EventEmitter<T> richiede T extends Readonly<Record<string, readonly Object[]>>.
-// Ogni valore deve essere una tuple readonly — non il tipo scalare diretto.
-// Per i payload scalari si usa {campo: readonly [Tipo]}.
-// Per NotificationPayload si usa {notification: readonly [NotificationPayload]}
-// in modo da riusare il tipo senza duplicare i campi.
+// EventEmitter<T> qui è il type alias di Codegen (react-native/Libraries/Types/CodegenTypes),
+// non la classe NativeEventEmitter di react-native. È un alias puro senza constraint:
+//   type EventEmitter<T> = T
+// Codegen legge T per generare i metodi emitOnXxx nativi.
+//
+// Per i payload complessi si usa {notification: NotificationPayload} in modo da
+// ottenere un singolo argomento (ReadableMap / NSDictionary) lato nativo,
+// riusando il tipo senza duplicare i campi.
 
 export interface Spec extends TurboModule {
   // ── Events ────────────────────────────────────────────────────────────────
@@ -46,8 +50,8 @@ export interface Spec extends TurboModule {
    * Android: FirebaseMessaging.getToken() → emitter.
    * iOS:     AppDelegate.didRegisterForRemoteNotificationsWithDeviceToken.
    */
-  readonly onRemoteNotificationsRegistered: EventEmitter<{
-    deviceToken: readonly [string];
+  readonly onRemoteNotificationsRegistered: CodegenTypes.EventEmitter<{
+    deviceToken: string;
   }>;
 
   /**
@@ -55,10 +59,10 @@ export interface Spec extends TurboModule {
    * Android: FirebaseMessaging.getToken() task non riuscito.
    * iOS:     AppDelegate.didFailToRegisterForRemoteNotificationsWithError.
    */
-  readonly onRemoteNotificationsRegistrationFailed: EventEmitter<{
-    code: readonly [number];
-    domain: readonly [string];
-    localizedDescription: readonly [string];
+  readonly onRemoteNotificationsRegistrationFailed: CodegenTypes.EventEmitter<{
+    code: number;
+    domain: string;
+    localizedDescription: string;
   }>;
 
   /**
@@ -66,17 +70,17 @@ export interface Spec extends TurboModule {
    * Android: FcmService.onMessageReceived → isModuleActive() == true.
    * iOS:     userNotificationCenter:willPresentNotification:.
    */
-  readonly onNotificationReceivedForeground: EventEmitter<{
-    notification: readonly [NotificationPayload];
+  readonly onNotificationReceivedForeground: CodegenTypes.EventEmitter<{
+    notification: NotificationPayload;
   }>;
 
   /**
    * Emesso quando l'utente tocca una notifica (app in background o killed).
-   * Android: onNewIntent / handleIntent().
+   * Android: ActivityEventListener.onNewIntent().
    * iOS:     userNotificationCenter:didReceiveNotificationResponse:.
    */
-  readonly onNotificationOpened: EventEmitter<{
-    notification: readonly [NotificationPayload];
+  readonly onNotificationOpened: CodegenTypes.EventEmitter<{
+    notification: NotificationPayload;
   }>;
 
   /**
@@ -85,8 +89,8 @@ export interface Spec extends TurboModule {
    * Non invocato su iOS (nessun uso di content-available:1).
    * Android: onMessageReceived → background path.
    */
-  readonly onNotificationReceivedBackground: EventEmitter<{
-    notification: readonly [NotificationPayload];
+  readonly onNotificationReceivedBackground: CodegenTypes.EventEmitter<{
+    notification: NotificationPayload;
   }>;
 
   // ── Registrazione ─────────────────────────────────────────────────────────
@@ -103,7 +107,7 @@ export interface Spec extends TurboModule {
   /**
    * Restituisce la notifica che ha aperto l'app da killed, o null.
    * Il valore viene consumato e azzerato alla prima lettura.
-   * Android: InitialNotificationHolder.
+   * Android: InitialNotificationHolder (da ActivityEventListener.initialize).
    * iOS:     _initialNotification (da launchOptions / didReceiveNotificationResponse cold start).
    */
   getInitialNotification(): Promise<NotificationPayload | null>;
