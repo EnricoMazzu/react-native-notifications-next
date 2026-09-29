@@ -1,5 +1,8 @@
 import NativeNotificationsNext from './NativeNotificationsNext';
-import type { NotificationPayload, NotificationChannelSpec } from './NativeNotificationsNext';
+import type {
+  NotificationPayload,
+  NotificationChannelSpec,
+} from './NativeNotificationsNext';
 
 // ---------------------------------------------------------------------------
 // Tipi pubblici — compatibili con push-notifications-manager.ts in AppHubFE
@@ -47,35 +50,37 @@ type EventsAPI = {
 function events(): EventsAPI {
   return {
     registerRemoteNotificationsRegistered(cb) {
-      const sub = NativeNotificationsNext.onRemoteNotificationsRegistered.addListener(
+      const sub = NativeNotificationsNext.onRemoteNotificationsRegistered(
         ({ deviceToken }) => cb({ deviceToken })
       );
       return { remove: () => sub.remove() };
     },
 
     registerRemoteNotificationsRegistrationFailed(cb) {
-      const sub = NativeNotificationsNext.onRemoteNotificationsRegistrationFailed.addListener(
-        ({ code, domain, localizedDescription }) => cb({ code, domain, localizedDescription })
-      );
+      const sub =
+        NativeNotificationsNext.onRemoteNotificationsRegistrationFailed(
+          ({ code, domain, localizedDescription }) =>
+            cb({ code, domain, localizedDescription })
+        );
       return { remove: () => sub.remove() };
     },
 
     registerNotificationReceivedForeground(cb) {
-      const sub = NativeNotificationsNext.onNotificationReceivedForeground.addListener(
+      const sub = NativeNotificationsNext.onNotificationReceivedForeground(
         ({ notification }) => cb(notification)
       );
       return { remove: () => sub.remove() };
     },
 
     registerNotificationOpened(cb) {
-      const sub = NativeNotificationsNext.onNotificationOpened.addListener(
+      const sub = NativeNotificationsNext.onNotificationOpened(
         ({ notification }) => cb(notification)
       );
       return { remove: () => sub.remove() };
     },
 
     registerNotificationReceivedBackground(cb) {
-      const sub = NativeNotificationsNext.onNotificationReceivedBackground.addListener(
+      const sub = NativeNotificationsNext.onNotificationReceivedBackground(
         ({ notification }) => cb(notification)
       );
       return { remove: () => sub.remove() };

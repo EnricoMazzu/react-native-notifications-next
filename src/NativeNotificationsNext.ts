@@ -1,6 +1,6 @@
 import { TurboModuleRegistry } from 'react-native';
 import type { TurboModule } from 'react-native';
-import type { EventEmitter } from 'react-native/Libraries/Types/CodegenTypes';
+import type { CodegenTypes } from 'react-native';
 
 // ---------------------------------------------------------------------------
 // Tipi condivisi
