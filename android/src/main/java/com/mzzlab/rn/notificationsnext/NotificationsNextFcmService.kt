@@ -24,9 +24,9 @@ class NotificationsNextFcmService : FirebaseMessagingService() {
       // App in background — post local notification and store for cold-start check
       val payloadJson = buildPayloadJson(id, title, body, customPayload)
       val channelId = message.data["android.channelId"]
-        ?: NotificationsNextModule.Companion.DEFAULT_CHANNEL_ID
+        ?: NotificationsNextModule.DEFAULT_CHANNEL_ID
 
-      NotificationsNextModule.Companion.postNotification(
+      NotificationsNextModule.postNotification(
         context = applicationContext,
         id = id,
         title = title,
