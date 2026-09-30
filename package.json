@@ -119,7 +119,7 @@
     "type": "modules",
     "jsSrcsDir": "src",
     "android": {
-      "javaPackageName": "com.notificationsnext"
+      "javaPackageName": "com.mzzlab.rn.notificationsnext"
     }
   },
   "prettier": {

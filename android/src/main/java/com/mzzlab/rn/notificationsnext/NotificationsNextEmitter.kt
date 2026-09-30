@@ -1,4 +1,4 @@
-package com.notificationsnext
+package com.mzzlab.rn.notificationsnext
 
 import java.lang.ref.WeakReference
 

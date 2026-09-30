@@ -1,5 +1,6 @@
-package com.notificationsnext
+package com.mzzlab.rn.notificationsnext
 
+import com.facebook.react.bridge.Arguments
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import org.json.JSONObject
@@ -23,9 +24,9 @@ class NotificationsNextFcmService : FirebaseMessagingService() {
       // App in background — post local notification and store for cold-start check
       val payloadJson = buildPayloadJson(id, title, body, customPayload)
       val channelId = message.data["android.channelId"]
-        ?: NotificationsNextModule.DEFAULT_CHANNEL_ID
+        ?: NotificationsNextModule.Companion.DEFAULT_CHANNEL_ID
 
-      NotificationsNextModule.postNotification(
+      NotificationsNextModule.Companion.postNotification(
         context = applicationContext,
         id = id,
         title = title,
@@ -35,11 +36,11 @@ class NotificationsNextFcmService : FirebaseMessagingService() {
       )
 
       // Also store for getInitialNotification() in case the app is killed
-      val holder = com.facebook.react.bridge.Arguments.createMap().apply {
+      val holder = Arguments.createMap().apply {
         putString("identifier", id)
         title?.let { putString("title", it) }
         body?.let { putString("body", it) }
-        val payloadMap = com.facebook.react.bridge.Arguments.createMap()
+        val payloadMap = Arguments.createMap()
         customPayload.forEach { (k, v) -> payloadMap.putString(k, v) }
         putMap("payload", payloadMap)
       }
