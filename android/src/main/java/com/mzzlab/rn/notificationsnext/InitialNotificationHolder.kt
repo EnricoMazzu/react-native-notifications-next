@@ -1,4 +1,4 @@
-package com.notificationsnext
+package com.mzzlab.rn.notificationsnext
 
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableMap

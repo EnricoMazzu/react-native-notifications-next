@@ -1,5 +1,6 @@
-package com.notificationsnext
+package com.mzzlab.rn.notificationsnext
 
+import android.R
 import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,6 +16,7 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableNativeArray
+import com.facebook.react.bridge.WritableNativeMap
 import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
 
@@ -39,7 +41,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
 
   // ── ActivityEventListener ──────────────────────────────────────────────────
 
-  override fun onNewIntent(intent: Intent?) {
+  override fun onNewIntent(intent: Intent) {
     // App era in background → utente tappa la notifica → onNewIntent
     val json = intent?.getStringExtra(PAYLOAD_KEY) ?: return
     emitNotificationOpenedFromJson(json)
@@ -47,7 +49,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
     InitialNotificationHolder.getAndClear()
   }
 
-  override fun onActivityResult(activity: Activity?, requestCode: Int, resultCode: Int, data: Intent?) {
+  override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
     // Non usato
   }
 
@@ -136,11 +138,17 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   // Firme derivate dalla spec aggiornata — verificare dopo `yarn prepare`.
 
   fun onTokenReceived(deviceToken: String) {
-    emitOnRemoteNotificationsRegistered(deviceToken)
+    emitOnRemoteNotificationsRegistered(WritableNativeMap().apply {
+      putString("deviceToken", deviceToken)
+    })
   }
 
   fun onTokenRegistrationFailed(code: Int, domain: String, localizedDescription: String) {
-    emitOnRemoteNotificationsRegistrationFailed(code.toDouble(), domain, localizedDescription)
+    emitOnRemoteNotificationsRegistrationFailed(WritableNativeMap().apply {
+      putInt("code", code)
+      putString("domain", domain)
+      putString("localizedDescription", localizedDescription)
+    })
   }
 
   fun onForegroundNotification(
@@ -265,7 +273,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
       val notification = NotificationCompat.Builder(context, channelId)
         .setContentTitle(title)
         .setContentText(body)
-        .setSmallIcon(android.R.drawable.ic_dialog_info)
+        .setSmallIcon(R.drawable.ic_dialog_info)
         .setContentIntent(pi)
         .setAutoCancel(true)
         .build()

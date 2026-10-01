@@ -1,4 +1,4 @@
-package com.notificationsnext
+package com.mzzlab.rn.notificationsnext
 
 /**
  * Pure event dispatcher — forwards FCM events to the active TurboModule instance.

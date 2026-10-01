@@ -1,18 +1,23 @@
-package com.notificationsnext
+package com.mzzlab.rn.notificationsnext.internal
+
 
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.firebase.messaging.FirebaseMessagingService
+import android.content.Context
+import com.facebook.common.logging.FLog
+import com.facebook.react.bridge.Arguments
 import com.google.firebase.messaging.RemoteMessage
+import com.mzzlab.rn.notificationsnext.InitialNotificationHolder
+import com.mzzlab.rn.notificationsnext.NotificationService
+import com.mzzlab.rn.notificationsnext.NotificationsNextEmitter
+import com.mzzlab.rn.notificationsnext.NotificationsNextModule
 import org.json.JSONObject
 
-class NotificationsNextFcmService : FirebaseMessagingService() {
+class DefaultNotificationService: NotificationService {
 
-  override fun onNewToken(token: String) {
-    NotificationsNextEmitter.emitTokenRegistered(token)
-  }
-
-  override fun onMessageReceived(message: RemoteMessage) {
+  override fun processRemoteMessage(message: RemoteMessage, applicationContext: Context) {
+    FLog.d(LOG_TAG, "processRemoteMessage start")
     val id = message.messageId ?: System.currentTimeMillis().toString()
     val title = message.notification?.title ?: message.data["title"]
     val body = message.notification?.body ?: message.data["body"]
@@ -44,11 +49,11 @@ class NotificationsNextFcmService : FirebaseMessagingService() {
       )
 
       // Also store for getInitialNotification() in case the app is killed
-      val holder = com.facebook.react.bridge.Arguments.createMap().apply {
+      val holder = Arguments.createMap().apply {
         putString("identifier", id)
         title?.let { putString("title", it) }
         body?.let { putString("body", it) }
-        val payloadMap = com.facebook.react.bridge.Arguments.createMap()
+        val payloadMap = Arguments.createMap()
         customPayload.forEach { (k, v) -> payloadMap.putString(k, v) }
         putMap("payload", payloadMap)
       }
@@ -56,6 +61,7 @@ class NotificationsNextFcmService : FirebaseMessagingService() {
 
       NotificationsNextEmitter.emitBackgroundNotification(id, title, body, customPayload)
     }
+
   }
 
   private fun buildPayloadJson(
@@ -71,4 +77,9 @@ class NotificationsNextFcmService : FirebaseMessagingService() {
     sound?.let { put("sound", it) }
     put("payload", JSONObject(data))
   }.toString()
+
+  companion object {
+    const val LOG_TAG = "DefaultNotificationService"
+  }
+
 }
