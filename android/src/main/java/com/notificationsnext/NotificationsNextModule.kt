@@ -25,7 +25,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
 
   override fun initialize() {
     super.initialize()
-    NotificationsNextEmitter.setModule(this)
+    NotificationsNextModuleHolder.set(this)
     reactApplicationContext.addActivityEventListener(this)
     // Cold-start: app avviata da tap su notifica (process killed → tap → onCreate)
     processIntent(reactApplicationContext.currentActivity?.intent)
@@ -33,7 +33,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
 
   override fun invalidate() {
     reactApplicationContext.removeActivityEventListener(this)
-    NotificationsNextEmitter.setModule(null)
+    NotificationsNextModuleHolder.set(null)
     super.invalidate()
   }
 
@@ -118,7 +118,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
     promise.resolve(arr)
   }
 
-  override fun deleteChannel(channelId: String) {
+  override fun deleteNotificationChannel(channelId: String) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val nm = reactApplicationContext.getSystemService(NotificationManager::class.java)
     nm?.deleteNotificationChannel(channelId)
@@ -171,6 +171,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
         putString("identifier", obj.optString("identifier"))
         obj.optString("title").takeIf { it.isNotEmpty() }?.let { putString("title", it) }
         obj.optString("body").takeIf { it.isNotEmpty() }?.let { putString("body", it) }
+        obj.optString("sound").takeIf { it.isNotEmpty() }?.let { putString("sound", it) }
         val payloadMap = Arguments.createMap()
         obj.optJSONObject("payload")?.keys()?.forEach { k ->
           payloadMap.putString(k, obj.optJSONObject("payload")!!.optString(k))
@@ -185,7 +186,10 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
     try {
       val obj = JSONObject(json)
       val customPayload = obj.optJSONObject("payload")?.let { p ->
-        buildMap { p.keys().forEach { k -> put(k, p.optString(k)) } }
+        buildMap {
+          p.keys().forEach { k -> put(k, p.optString(k)) }
+          obj.optString("sound").takeIf { it.isNotEmpty() }?.let { put("sound", it) }
+        }
       } ?: emptyMap()
       emitOnNotificationOpened(
         buildNotificationMap(
@@ -207,6 +211,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
       putString("identifier", identifier)
       title?.let { putString("title", it) }
       body?.let { putString("body", it) }
+      data["sound"]?.let { putString("sound", it) }
       putMap("payload", payloadMap)
     }
   }
@@ -239,7 +244,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
           nm.getNotificationChannel(channelId) == null) {
         nm.createNotificationChannel(
-          NotificationChannel(channelId, channelId, NotificationManager.IMPORTANCE_DEFAULT)
+          NotificationChannel(channelId, channelId, NotificationManager.IMPORTANCE_HIGH)
         )
       }
 

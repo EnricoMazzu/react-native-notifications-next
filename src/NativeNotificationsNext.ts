@@ -33,8 +33,8 @@ export type NotificationChannelSpec = {
 // Spec
 // ---------------------------------------------------------------------------
 //
-// EventEmitter<T> qui è il type alias di Codegen (react-native/Libraries/Types/CodegenTypes),
-// non la classe NativeEventEmitter di react-native. È un alias puro senza constraint:
+// CodegenTypes.EventEmitter<T> è il type alias di Codegen esportato da react-native,
+// non la classe NativeEventEmitter. È un alias puro senza constraint:
 //   type EventEmitter<T> = T
 // Codegen legge T per generare i metodi emitOnXxx nativi.
 //
@@ -136,7 +136,7 @@ export interface Spec extends TurboModule {
   getChannels(): Promise<ReadonlyArray<string>>;
 
   /** Elimina il canale. No-op su API < 26. @platform android */
-  deleteChannel(channelId: string): void;
+  deleteNotificationChannel(channelId: string): void;
 
   // ── iOS only ──────────────────────────────────────────────────────────────
 

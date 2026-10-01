@@ -135,7 +135,7 @@ export const Notifications = {
     return NativeNotificationsNext.getChannels();
   },
 
-  deleteChannel(channelId: string): void {
-    NativeNotificationsNext.deleteChannel(channelId);
+  deleteNotificationChannel(channelId: string): void {
+    NativeNotificationsNext.deleteNotificationChannel(channelId);
   },
 };

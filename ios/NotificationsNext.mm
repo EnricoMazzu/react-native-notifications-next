@@ -131,7 +131,7 @@ static NSDictionary *_initialNotification = nil;
     resolve(@[]);
 }
 
-- (void)deleteChannel:(NSString *)channelId
+- (void)deleteNotificationChannel:(NSString *)channelId
 {
     // Android only — no-op on iOS
 }
