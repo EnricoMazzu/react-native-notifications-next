@@ -13,12 +13,8 @@ class NotificationsNextFcmService : FirebaseMessagingService() {
   }
 
   override fun onMessageReceived(message: RemoteMessage) {
-    val notificationService = getNotificationService()
     notificationService.processRemoteMessage(message, applicationContext)
   }
 
-  private fun getNotificationService(): NotificationService {
-    return notificationService
-  }
 
 }

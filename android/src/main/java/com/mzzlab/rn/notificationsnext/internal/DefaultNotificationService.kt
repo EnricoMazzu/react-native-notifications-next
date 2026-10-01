@@ -1,10 +1,9 @@
 package com.mzzlab.rn.notificationsnext.internal
 
 
+import android.content.Context
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
-import com.google.firebase.messaging.FirebaseMessagingService
-import android.content.Context
 import com.facebook.common.logging.FLog
 import com.facebook.react.bridge.Arguments
 import com.google.firebase.messaging.RemoteMessage
@@ -12,6 +11,7 @@ import com.mzzlab.rn.notificationsnext.InitialNotificationHolder
 import com.mzzlab.rn.notificationsnext.NotificationService
 import com.mzzlab.rn.notificationsnext.NotificationsNextEmitter
 import com.mzzlab.rn.notificationsnext.NotificationsNextModule
+import com.mzzlab.rn.notificationsnext.NotificationsNextModuleHolder
 import org.json.JSONObject
 
 class DefaultNotificationService: NotificationService {

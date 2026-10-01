@@ -43,7 +43,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
 
   override fun onNewIntent(intent: Intent) {
     // App era in background → utente tappa la notifica → onNewIntent
-    val json = intent?.getStringExtra(PAYLOAD_KEY) ?: return
+    val json = intent.getStringExtra(PAYLOAD_KEY) ?: return
     emitNotificationOpenedFromJson(json)
     // Azzerare il holder evita che getInitialNotification() restituisca questo payload
     InitialNotificationHolder.getAndClear()
@@ -119,6 +119,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
     nm?.notificationChannels?.forEach { arr.pushString(it.id) }
     promise.resolve(arr)
   }
+
 
   override fun deleteNotificationChannel(channelId: String) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -228,7 +229,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
     const val NAME = NativeNotificationsNextSpec.NAME
 
     /** Intent extra key che trasporta il payload JSON della notifica. */
-    const val PAYLOAD_KEY = "com.notificationsnext.payload"
+    const val PAYLOAD_KEY = "com.mzzlab.rn.notificationsnext"
 
     /** Default channel creato automaticamente se nessun channelId è specificato nel payload FCM. */
     const val DEFAULT_CHANNEL_ID = "notificationsnext_default"
