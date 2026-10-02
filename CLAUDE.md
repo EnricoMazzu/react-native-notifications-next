@@ -8,7 +8,7 @@ Questo file fornisce contesto persistente per le sessioni AI sul progetto.
 
 Sostituzione nativa di `react-native-notifications` (Wix) con pieno supporto alla **New Architecture** di React Native (TurboModules / Codegen).
 
-Il modulo copre esclusivamente le API effettivamente utilizzate dall'app consumer (`AppHubFE`) — nessuna superficie extra.
+Il modulo copre esclusivamente le API effettivamente utilizzate dall'app consumer (`FE`) — nessuna superficie extra.
 
 ---
 

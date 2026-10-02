@@ -5,7 +5,7 @@ Vedere `docs/implementation.md` per l'architettura generale.
 
 ---
 
-## Gap 1 — Facade JS (blocca AppHubFE lato TS)
+## Gap 1 — Facade JS (blocca FE lato TS)
 
 ### Problema
 `src/index.tsx` espone solo il TurboModule raw. `push-notifications-manager.ts` in AppHubFE usa l'API di `react-native-notifications`:

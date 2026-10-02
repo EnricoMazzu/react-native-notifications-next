@@ -155,19 +155,25 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   fun onForegroundNotification(
     identifier: String, title: String?, body: String?, payload: Map<String, String>
   ) {
-    emitOnNotificationReceivedForeground(buildNotificationMap(identifier, title, body, payload))
+    emitOnNotificationReceivedForeground(
+      wrapNotificationEvent(buildNotificationMap(identifier, title, body, payload))
+    )
   }
 
   fun onNotificationOpened(
     identifier: String, title: String?, body: String?, payload: Map<String, String>
   ) {
-    emitOnNotificationOpened(buildNotificationMap(identifier, title, body, payload))
+    emitOnNotificationOpened(
+      wrapNotificationEvent(buildNotificationMap(identifier, title, body, payload))
+    )
   }
 
   fun onBackgroundNotification(
     identifier: String, title: String?, body: String?, payload: Map<String, String>
   ) {
-    emitOnNotificationReceivedBackground(buildNotificationMap(identifier, title, body, payload))
+    emitOnNotificationReceivedBackground(
+      wrapNotificationEvent(buildNotificationMap(identifier, title, body, payload))
+    )
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
@@ -201,15 +207,20 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
         }
       } ?: emptyMap()
       emitOnNotificationOpened(
-        buildNotificationMap(
-          identifier = obj.optString("identifier"),
-          title = obj.optString("title").takeIf { it.isNotEmpty() },
-          body = obj.optString("body").takeIf { it.isNotEmpty() },
-          data = customPayload
+        wrapNotificationEvent(
+          buildNotificationMap(
+            identifier = obj.optString("identifier"),
+            title = obj.optString("title").takeIf { it.isNotEmpty() },
+            body = obj.optString("body").takeIf { it.isNotEmpty() },
+            data = customPayload
+          )
         )
       )
     } catch (_: Exception) {}
   }
+
+  private fun wrapNotificationEvent(notificationPayload: ReadableMap): ReadableMap =
+    Arguments.createMap().apply { putMap("notification", notificationPayload) }
 
   private fun buildNotificationMap(
     identifier: String, title: String?, body: String?, data: Map<String, String>
