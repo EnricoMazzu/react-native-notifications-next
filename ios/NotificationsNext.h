@@ -9,7 +9,7 @@ NS_ASSUME_NONNULL_BEGIN
  * The consumer app's AppDelegate must call the static hook methods below
  * to forward APNs events to the module. See docs/implementation.md for setup.
  */
-@interface NotificationsNext : NativeNotificationsNextSpecBase <UNUserNotificationCenterDelegate>
+@interface NotificationsNext : NativeNotificationsNextSpecBase <NativeNotificationsNextSpec, UNUserNotificationCenterDelegate>
 
 // ── Early setup ──────────────────────────────────────────────────────────
 
