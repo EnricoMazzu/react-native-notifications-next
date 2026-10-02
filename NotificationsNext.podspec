@@ -15,6 +15,10 @@ Pod::Spec.new do |s|
 
   s.source_files = "ios/**/*.{h,m,mm,swift,cpp}"
   s.private_header_files = "ios/NotificationsNextTokenHolder.h"
+  
+  s.public_header_files = "ios/NotificationsNext.h"
+  # Defined in order to guarantee interoperability between Swift and Obj-C files
+  s.pod_target_xcconfig = { "DEFINES_MODULE" => "YES" }
 
   install_modules_dependencies(s)
 end

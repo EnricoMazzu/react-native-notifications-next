@@ -120,6 +120,11 @@
     "jsSrcsDir": "src",
     "android": {
       "javaPackageName": "com.mzzlab.rn.notificationsnext"
+    },
+    "ios": {
+      "modulesProvider": {
+        "NotificationsNext": "NotificationsNext"
+      }
     }
   },
   "prettier": {

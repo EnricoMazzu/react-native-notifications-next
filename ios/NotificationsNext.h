@@ -1,5 +1,7 @@
-#import <NotificationsNextSpec/NotificationsNextSpec.h>
 #import <UserNotifications/UserNotifications.h>
+#ifdef __cplusplus
+#import <NotificationsNextSpec/NotificationsNextSpec.h>
+#endif
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -9,8 +11,14 @@ NS_ASSUME_NONNULL_BEGIN
  * The consumer app's AppDelegate must call the static hook methods below
  * to forward APNs events to the module. See docs/implementation.md for setup.
  */
+#ifdef __cplusplus
 @interface NotificationsNext : NativeNotificationsNextSpecBase <NativeNotificationsNextSpec, UNUserNotificationCenterDelegate>
-
+#else
+# Codegen generates an objective-C++ interface for the module that contains some pure C++ code.
+# Currently, it is not possible for Swift to directly import a header file that contains pure C++ code.
+# So we expose only the AppDelegate hooks to the AppDelegate.Swift consumer
+@interface NotificationsNext : NSObject<UNUserNotificationCenterDelegate>
+#endif
 // ── Early setup ──────────────────────────────────────────────────────────
 
 /**
