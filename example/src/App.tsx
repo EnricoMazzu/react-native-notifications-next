@@ -1,14 +1,20 @@
 import { useEffect, useState } from 'react';
 import {
+  Alert,
   Platform,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { requestNotifications, RESULTS } from 'react-native-permissions';
+import {
+  checkNotifications,
+  openSettings,
+  requestNotifications,
+  RESULTS,
+} from 'react-native-permissions';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Notifications } from 'react-native-notifications-next';
 import type {
   EventSubscription,
@@ -51,10 +57,33 @@ export default function App() {
   async function registerForPushNotifications() {
     if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
       try {
-        const { status } = await requestNotifications(['alert', 'sound']);
-        if (status !== RESULTS.GRANTED) {
-          addLog('permission-denied', status);
-          return;
+        const { status: currentStatus } = await checkNotifications();
+        if (currentStatus !== RESULTS.GRANTED) {
+          const { status: requestedStatus } = await requestNotifications([
+            'alert',
+            'sound',
+          ]);
+          if (requestedStatus === RESULTS.BLOCKED) {
+            addLog('permission-denied', requestedStatus);
+            Alert.alert(
+              'Notification permission blocked',
+              'Enable notifications for this app in system settings to receive push notifications.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Open settings',
+                  onPress: () => {
+                    openSettings('notifications');
+                  },
+                },
+              ]
+            );
+            return;
+          }
+          if (requestedStatus !== RESULTS.GRANTED) {
+            addLog('permission-denied', requestedStatus);
+            return;
+          }
         }
       } catch (error) {
         addLog(
@@ -117,57 +146,61 @@ export default function App() {
   }, []);
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.container}>
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.title}>NotificationsNext</Text>
-          <Text style={styles.subtitle}>{Platform.OS} · example</Text>
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.safe}>
+        <View style={styles.container}>
+          {/* Header */}
+          <View style={styles.header}>
+            <Text style={styles.title}>NotificationsNext</Text>
+            <Text style={styles.subtitle}>{Platform.OS} · example</Text>
+          </View>
+
+          {/* Register button */}
+          <TouchableOpacity
+            style={styles.button}
+            onPress={registerForPushNotifications}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.buttonText}>
+              Register for push notifications
+            </Text>
+          </TouchableOpacity>
+
+          {/* Info cards */}
+          <View style={styles.cards}>
+            <InfoCard label="Token" value={token ?? '—'} mono />
+            {initialNotification && (
+              <InfoCard
+                label="Initial notification"
+                value={notifSummary(initialNotification)}
+                accent="#5856D6"
+              />
+            )}
+          </View>
+
+          {/* Log */}
+          <View style={styles.logHeader}>
+            <Text style={styles.sectionTitle}>Event log</Text>
+            {log.length > 0 && (
+              <TouchableOpacity onPress={() => setLog([])}>
+                <Text style={styles.clearBtn}>Clear</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          <ScrollView
+            style={styles.log}
+            contentContainerStyle={styles.logContent}
+          >
+            {log.length === 0 ? (
+              <Text style={styles.empty}>No events yet</Text>
+            ) : (
+              log.map((e, i) => <LogRow key={i} entry={e} />)
+            )}
+          </ScrollView>
         </View>
-
-        {/* Register button */}
-        <TouchableOpacity
-          style={styles.button}
-          onPress={registerForPushNotifications}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.buttonText}>Register for push notifications</Text>
-        </TouchableOpacity>
-
-        {/* Info cards */}
-        <View style={styles.cards}>
-          <InfoCard label="Token" value={token ?? '—'} mono />
-          {initialNotification && (
-            <InfoCard
-              label="Initial notification"
-              value={notifSummary(initialNotification)}
-              accent="#5856D6"
-            />
-          )}
-        </View>
-
-        {/* Log */}
-        <View style={styles.logHeader}>
-          <Text style={styles.sectionTitle}>Event log</Text>
-          {log.length > 0 && (
-            <TouchableOpacity onPress={() => setLog([])}>
-              <Text style={styles.clearBtn}>Clear</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        <ScrollView
-          style={styles.log}
-          contentContainerStyle={styles.logContent}
-        >
-          {log.length === 0 ? (
-            <Text style={styles.empty}>No events yet</Text>
-          ) : (
-            log.map((e, i) => <LogRow key={i} entry={e} />)
-          )}
-        </ScrollView>
-      </View>
-    </SafeAreaView>
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 
