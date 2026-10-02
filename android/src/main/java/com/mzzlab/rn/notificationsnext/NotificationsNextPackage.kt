@@ -21,7 +21,7 @@ class NotificationsNextPackage : BaseReactPackage() {
         name = NotificationsNextModule.NAME,
         className = NotificationsNextModule.NAME,
         canOverrideExistingModule = false,
-        needsEagerInit = true,  // deve inizializzarsi con il bridge, non al primo accesso JS
+        needsEagerInit = false,
         isCxxModule = false,
         isTurboModule = true
       )

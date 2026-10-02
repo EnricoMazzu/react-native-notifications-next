@@ -1,4 +1,5 @@
 #import "NotificationsNext.h"
+#import "NotificationsNextTokenHolder.h"
 #import <UIKit/UIKit.h>
 #import <React/RCTUtils.h>
 
@@ -69,6 +70,17 @@ static NotificationsNextEarlyDelegate *_earlyDelegate = nil;
     sharedInstance = self;
     _earlyDelegate = nil;
     [UNUserNotificationCenter currentNotificationCenter].delegate = self;
+
+    // Drain any token/error that arrived before the module was ready
+    NotificationsNextTokenHolder *holder = [NotificationsNextTokenHolder shared];
+    NSString *token = [holder takeToken];
+    if (token) {
+        [self emitOnRemoteNotificationsRegistered:@{@"deviceToken": token}];
+    }
+    NSDictionary *regError = [holder takeError];
+    if (regError) {
+        [self emitOnRemoteNotificationsRegistrationFailed:regError];
+    }
 }
 
 - (void)invalidate
@@ -219,17 +231,26 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
     didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken
 {
     NSString *token = [self hexStringFromData:deviceToken];
-    [sharedInstance emitOnRemoteNotificationsRegistered:@{@"deviceToken": token}];
+    if (sharedInstance) {
+        [sharedInstance emitOnRemoteNotificationsRegistered:@{@"deviceToken": token}];
+    } else {
+        [NotificationsNextTokenHolder shared].pendingToken = token;
+    }
 }
 
 + (void)application:(UIApplication *)application
     didFailToRegisterForRemoteNotificationsWithError:(NSError *)error
 {
-    [sharedInstance emitOnRemoteNotificationsRegistrationFailed:@{
-        @"code": @(error.code),
-        @"domain": error.domain,
+    NSDictionary *payload = @{
+        @"code":                 @(error.code),
+        @"domain":               error.domain,
         @"localizedDescription": error.localizedDescription
-    }];
+    };
+    if (sharedInstance) {
+        [sharedInstance emitOnRemoteNotificationsRegistrationFailed:payload];
+    } else {
+        [NotificationsNextTokenHolder shared].pendingError = payload;
+    }
 }
 
 + (void)didReceiveRemoteNotification:(NSDictionary *)userInfo

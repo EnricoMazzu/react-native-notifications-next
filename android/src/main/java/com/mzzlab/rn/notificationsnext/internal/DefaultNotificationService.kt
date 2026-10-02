@@ -5,9 +5,7 @@ import android.content.Context
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.facebook.common.logging.FLog
-import com.facebook.react.bridge.Arguments
 import com.google.firebase.messaging.RemoteMessage
-import com.mzzlab.rn.notificationsnext.InitialNotificationHolder
 import com.mzzlab.rn.notificationsnext.NotificationService
 import com.mzzlab.rn.notificationsnext.NotificationsNextEmitter
 import com.mzzlab.rn.notificationsnext.NotificationsNextModule
@@ -27,14 +25,19 @@ class DefaultNotificationService: NotificationService {
       sound?.let { put("sound", it) }
     }
 
-    val appInForeground = ProcessLifecycleOwner.get().lifecycle.currentState
-      .isAtLeast(Lifecycle.State.STARTED) && NotificationsNextModuleHolder.isActive()
+    val appVisible = ProcessLifecycleOwner.get().lifecycle.currentState
+      .isAtLeast(Lifecycle.State.STARTED)
+    val moduleActive = NotificationsNextModuleHolder.isActive()
 
-    if (appInForeground) {
-      // App in foreground — deliver directly to JS, no local notification
-      NotificationsNextEmitter.emitForegroundNotification(id, title, body, customPayload)
+    if (appVisible) {
+      // App is visible — deliver directly to JS, no local notification.
+      // If module is not yet initialized (startup race), drop silently: the app is on screen
+      // and posting a heads-up banner would be wrong.
+      if (moduleActive) {
+        NotificationsNextEmitter.emitForegroundNotification(id, title, body, customPayload)
+      }
     } else {
-      // App in background — post local notification and store for cold-start check
+      // App in background or killed — post local notification so the system shows a banner.
       val payloadJson = buildPayloadJson(id, title, body, sound, customPayload)
       val channelId = message.data["android.channelId"]
         ?: NotificationsNextModule.DEFAULT_CHANNEL_ID
@@ -48,18 +51,16 @@ class DefaultNotificationService: NotificationService {
         payloadJson = payloadJson
       )
 
-      // Also store for getInitialNotification() in case the app is killed
-      val holder = Arguments.createMap().apply {
-        putString("identifier", id)
-        title?.let { putString("title", it) }
-        body?.let { putString("body", it) }
-        val payloadMap = Arguments.createMap()
-        customPayload.forEach { (k, v) -> payloadMap.putString(k, v) }
-        putMap("payload", payloadMap)
-      }
-      InitialNotificationHolder.set(holder)
+      // Do NOT write to InitialNotificationHolder here:
+      // - killed app: this process is isolated, the set would be lost when the process dies
+      // - background app: writing here would cause getInitialNotification() to return a false
+      //   positive if the bridge restarts before the user taps the notification
+      // The holder is populated exclusively by processIntent() in initialize(), which reads
+      // the PAYLOAD_KEY from the Activity intent when the user actually taps to open the app.
 
-      NotificationsNextEmitter.emitBackgroundNotification(id, title, body, customPayload)
+      if (moduleActive) {
+        NotificationsNextEmitter.emitBackgroundNotification(id, title, body, customPayload)
+      }
     }
 
   }

@@ -194,6 +194,10 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
         putMap("payload", payloadMap)
       }
       InitialNotificationHolder.set(map)
+      // Prevent double-processing if the bridge restarts (dev mode, JS error recovery):
+      // the Activity intent persists across bridge restarts, so without this removal
+      // initialize() would re-populate the holder with a stale payload on each restart.
+      intent.removeExtra(PAYLOAD_KEY)
     } catch (_: Exception) {}
   }
 
