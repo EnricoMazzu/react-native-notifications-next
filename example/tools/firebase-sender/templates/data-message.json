@@ -1,0 +1,11 @@
+{
+  "token": "PASTE_DEVICE_TOKEN_HERE",
+  "data": {
+    "title": "NotificationsNext test",
+    "body": "Data-only message from the Firebase sender",
+    "testId": "sample-test-001"
+  },
+  "android": {
+    "priority": "high"
+  }
+}

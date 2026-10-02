@@ -1,0 +1,12 @@
+{
+  "name": "notifications-next-firebase-sender",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "send": "node send-data-message.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

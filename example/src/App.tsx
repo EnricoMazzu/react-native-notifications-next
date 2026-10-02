@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { requestNotifications, RESULTS } from 'react-native-permissions';
 import { Notifications } from 'react-native-notifications-next';
 import type {
   EventSubscription,
@@ -19,12 +20,14 @@ import type {
 type LogEntry = { time: string; label: string; body: string };
 
 const LABEL_COLORS: Record<string, string> = {
-  token:      '#34C759',
+  'token': '#34C759',
   'reg-failed': '#FF3B30',
-  foreground: '#007AFF',
-  opened:     '#AF52DE',
-  background: '#FF9500',
-  initial:    '#5856D6',
+  'foreground': '#007AFF',
+  'opened': '#AF52DE',
+  'background': '#FF9500',
+  'initial': '#5856D6',
+  'permission-denied': '#FF3B30',
+  'permission-error': '#FF3B30',
 };
 
 function ts() {
@@ -42,7 +45,27 @@ export default function App() {
     useState<NotificationPayload | null>(null);
 
   function addLog(label: string, body: string) {
-    setLog(prev => [{ time: ts(), label, body }, ...prev]);
+    setLog((prev) => [{ time: ts(), label, body }, ...prev]);
+  }
+
+  async function registerForPushNotifications() {
+    if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
+      try {
+        const { status } = await requestNotifications(['alert', 'sound']);
+        if (status !== RESULTS.GRANTED) {
+          addLog('permission-denied', status);
+          return;
+        }
+      } catch (error) {
+        addLog(
+          'permission-error',
+          error instanceof Error ? error.message : String(error)
+        );
+        return;
+      }
+    }
+
+    Notifications.registerRemoteNotifications();
   }
 
   useEffect(() => {
@@ -83,20 +106,19 @@ export default function App() {
       )
     );
 
-    Notifications.getInitialNotification().then(n => {
+    Notifications.getInitialNotification().then((n) => {
       if (n) {
         setInitialNotification(n);
         addLog('initial', notifSummary(n));
       }
     });
 
-    return () => subs.forEach(s => s.remove());
+    return () => subs.forEach((s) => s.remove());
   }, []);
 
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
-
         {/* Header */}
         <View style={styles.header}>
           <Text style={styles.title}>NotificationsNext</Text>
@@ -106,7 +128,7 @@ export default function App() {
         {/* Register button */}
         <TouchableOpacity
           style={styles.button}
-          onPress={() => Notifications.registerRemoteNotifications()}
+          onPress={registerForPushNotifications}
           activeOpacity={0.8}
         >
           <Text style={styles.buttonText}>Register for push notifications</Text>
@@ -144,7 +166,6 @@ export default function App() {
             log.map((e, i) => <LogRow key={i} entry={e} />)
           )}
         </ScrollView>
-
       </View>
     </SafeAreaView>
   );
@@ -184,7 +205,9 @@ function LogRow({ entry }: { entry: LogEntry }) {
           <Text style={[styles.logLabel, { color }]}>{entry.label}</Text>
           <Text style={styles.logTime}>{entry.time}</Text>
         </View>
-        <Text style={styles.logBody} numberOfLines={2}>{entry.body}</Text>
+        <Text style={styles.logBody} numberOfLines={2}>
+          {entry.body}
+        </Text>
       </View>
     </View>
   );
