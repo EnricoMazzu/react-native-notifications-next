@@ -137,15 +137,24 @@ Vedere anche `react-native-notifications-api-usage.md` in AppHubFE per il dettag
 
 ```
 AppDelegate.swift (consumer)
-        │  chiama metodi statici +[NotificationsNext ...]
+        │  startMonitorNotifications()
+        ▼
+NotificationsNextEarlyDelegate   ← UNUserNotificationCenterDelegate leggero, attivo prima del bridge
+        │  cold-start tap → _initialNotification
+        │
+        │  [bridge RN si avvia, TurboModule si inizializza]
+        │
         ▼
 NotificationsNext.mm   ← TurboModule ObjC++ (NativeNotificationsNextSpec + UNUserNotificationCenterDelegate)
+        │  prende il posto dell'early delegate in -initialize
         │  emitOnXxx(...) — metodi generati da Codegen sul protocollo
         ▼
 JS / React Native bridge
 ```
 
-A differenza di Android (dove il FCM service gira in un processo separato), su iOS tutti gli eventi passano attraverso i callback del sistema che vengono già consegnati al thread principale o all'AppDelegate. Il modulo usa un pattern `sharedInstance` statico per ricevere le chiamate statiche dall'AppDelegate.
+A differenza di Android (dove il FCM service gira in un processo separato), su iOS tutti gli eventi passano attraverso i callback del sistema consegnati al thread principale o all'AppDelegate. Il modulo usa un pattern `sharedInstance` statico per ricevere le chiamate statiche dall'AppDelegate.
+
+`startMonitorNotifications()` installa `NotificationsNextEarlyDelegate` come delegate di `UNUserNotificationCenter` prima che il TurboModule (e JSI) siano pronti. Questo garantisce che i cold-start tap non vengano persi. Quando `NotificationsNext -initialize` viene chiamato, l'early delegate viene sostituito e rilasciato.
 
 ### Flusso token APNs
 
@@ -190,13 +199,15 @@ Codegen genera i metodi `setNotificationChannel`, `channelExists`, `channelBlock
 
 Assunzioni correnti in `NotificationsNext.mm` — derivate dalla spec con Codegen `EventEmitter` (alias puro, no constraint):
 
-| Metodo emitter | Firma assunta | Deriva da spec |
+Tutti i metodi `emitOnXxx` ricevono un singolo `NSDictionary *` che rispecchia la forma del tipo `EventEmitter<T>` nella spec:
+
+| Metodo emitter | Argomento NSDictionary | Deriva da spec |
 |---|---|---|
-| `emitOnRemoteNotificationsRegistered:` | `(NSString *)deviceToken` | `{deviceToken: string}` |
-| `emitOnRemoteNotificationsRegistrationFailed:domain:localizedDescription:` | `(double)code, (NSString *)domain, (NSString *)localizedDescription` | `{code: number; domain: string; localizedDescription: string}` |
-| `emitOnNotificationReceivedForeground:` | `(NSDictionary *)notification` | `{notification: NotificationPayload}` → campo oggetto → singola dict |
-| `emitOnNotificationOpened:` | `(NSDictionary *)notification` | stessa di foreground |
-| `emitOnNotificationReceivedBackground:` | `(NSDictionary *)notification` | stessa di foreground |
+| `emitOnRemoteNotificationsRegistered:` | `@{@"deviceToken": (NSString *)}` | `{deviceToken: string}` |
+| `emitOnRemoteNotificationsRegistrationFailed:` | `@{@"code": (NSNumber *), @"domain": (NSString *), @"localizedDescription": (NSString *)}` | `{code: number; domain: string; localizedDescription: string}` |
+| `emitOnNotificationReceivedForeground:` | `@{@"notification": (NSDictionary *)}` | `{notification: NotificationPayload}` |
+| `emitOnNotificationOpened:` | `@{@"notification": (NSDictionary *)}` | stessa di foreground |
+| `emitOnNotificationReceivedBackground:` | `@{@"notification": (NSDictionary *)}` | stessa di foreground (non emesso su iOS) |
 
 La firma di `setNotificationChannel:` usa il tipo generato `JS::NativeNotificationsNext::NotificationChannelSpec &`. Se Codegen genera un tipo diverso, aggiornare solo quella firma nello stub.
 
@@ -204,9 +215,18 @@ La firma di `setNotificationChannel:` usa il tipo generato `JS::NativeNotificati
 
 ## Setup richiesto dall'app consumer (iOS)
 
-1. **`AppDelegate.swift`** — aggiungere i quattro hook:
+1. **`AppDelegate.swift`** — aggiungere i cinque hook:
 
 ```swift
+func application(_ application: UIApplication,
+                 didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+    // Installa il delegate UNUserNotificationCenter prima che React Native sia pronto,
+    // in modo che i cold-start tap vengano catturati.
+    NotificationsNext.startMonitorNotifications()
+    // ... resto del setup
+    return true
+}
+
 // Token APNs
 func application(_ application: UIApplication,
                  didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
@@ -227,17 +247,9 @@ func application(_ application: UIApplication,
     NotificationsNext.didReceiveRemoteNotification(userInfo,
         withCompletionHandler: completionHandler)
 }
-
-// Cold start
-func application(_ application: UIApplication,
-                 didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-    if let remoteNotification = launchOptions?[.remoteNotification] as? [AnyHashable: Any] {
-        NotificationsNext.setInitialNotification(remoteNotification)
-    }
-    // ... resto del setup
-    return true
-}
 ```
+
+> `startMonitorNotifications()` sostituisce il pattern `setInitialNotification(launchOptions[.remoteNotification])` precedentemente documentato. Il cold-start viene catturato dall'early delegate tramite `didReceiveNotificationResponse` e non richiede lettura manuale dei `launchOptions`.
 
 2. **`Info.plist`** — nessuna chiave extra richiesta; i permessi push vengono richiesti a runtime via `UNUserNotificationCenter`.
 3. **Capability Xcode** — abilitare `Push Notifications` nelle Signing & Capabilities del target.

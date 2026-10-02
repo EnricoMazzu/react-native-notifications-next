@@ -51,7 +51,7 @@ function events(): EventsAPI {
   return {
     registerRemoteNotificationsRegistered(cb) {
       const sub = NativeNotificationsNext.onRemoteNotificationsRegistered(
-        ({ deviceToken }) => cb({ deviceToken })
+        (cb)
       );
       return { remove: () => sub.remove() };
     },

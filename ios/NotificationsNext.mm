@@ -8,6 +8,37 @@ static __weak NotificationsNext *sharedInstance = nil;
 // Cold-start notification (set before JS bridge is ready)
 static NSDictionary *_initialNotification = nil;
 
+// ── Early delegate ─────────────────────────────────────────────────────────
+//
+// Installed by +startMonitorNotifications before the TurboModule is initialised.
+// Its only job is to capture cold-start taps in _initialNotification.
+// Foreground notifications that arrive in this narrow window are suppressed (accepted loss).
+// Once the real module calls -initialize it replaces this object as the delegate.
+
+@interface NotificationsNextEarlyDelegate : NSObject <UNUserNotificationCenterDelegate>
+@end
+
+@implementation NotificationsNextEarlyDelegate
+
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+       willPresentNotification:(UNNotification *)notification
+         withCompletionHandler:(void (^)(UNNotificationPresentationOptions))completionHandler
+{
+    completionHandler(UNNotificationPresentationOptionNone);
+}
+
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+didReceiveNotificationResponse:(UNNotificationResponse *)response
+         withCompletionHandler:(void (^)(void))completionHandler
+{
+    _initialNotification = response.notification.request.content.userInfo;
+    completionHandler();
+}
+
+@end
+
+static NotificationsNextEarlyDelegate *_earlyDelegate = nil;
+
 @implementation NotificationsNext
 
 // ── TurboModule boilerplate ────────────────────────────────────────────────
@@ -25,9 +56,18 @@ static NSDictionary *_initialNotification = nil;
 
 // ── Lifecycle ──────────────────────────────────────────────────────────────
 
++ (void)startMonitorNotifications
+{
+    if (!_earlyDelegate) {
+        _earlyDelegate = [NotificationsNextEarlyDelegate new];
+    }
+    [UNUserNotificationCenter currentNotificationCenter].delegate = _earlyDelegate;
+}
+
 - (void)initialize
 {
     sharedInstance = self;
+    _earlyDelegate = nil;
     [UNUserNotificationCenter currentNotificationCenter].delegate = self;
 }
 
@@ -53,11 +93,11 @@ static NSDictionary *_initialNotification = nil;
                     [[UIApplication sharedApplication] registerForRemoteNotifications];
                 });
             } else if (error) {
-                // Spec: EventEmitter<{code:[number]; domain:[string]; localizedDescription:[string]}>
-                // Codegen generates: emitOnRemoteNotificationsRegistrationFailed:(double)code domain:(NSString*)domain localizedDescription:(NSString*)localizedDescription
-                [self emitOnRemoteNotificationsRegistrationFailed:(double)error.code
-                                                          domain:error.domain
-                                            localizedDescription:error.localizedDescription];
+                [self emitOnRemoteNotificationsRegistrationFailed:@{
+                    @"code": @(error.code),
+                    @"domain": error.domain,
+                    @"localizedDescription": error.localizedDescription
+                }];
             }
         }];
 }
@@ -147,9 +187,7 @@ static NSDictionary *_initialNotification = nil;
     NSString *identifier   = notification.request.identifier;
     NSDictionary *payload  = [NotificationsNext payloadFromUserInfo:userInfo identifier:identifier];
 
-    // Spec: EventEmitter<{notification: readonly [NotificationPayload]}>
-    // Codegen generates: emitOnNotificationReceivedForeground:(NSDictionary *)notification
-    [self emitOnNotificationReceivedForeground:payload];
+    [self emitOnNotificationReceivedForeground:@{@"notification": payload}];
 
     // Do not show banner/alert when app is in foreground — JS side decides
     completionHandler(UNNotificationPresentationOptionNone);
@@ -166,7 +204,7 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
 
     if (sharedInstance != nil) {
         // App was in background — JS bridge ready, emit immediately
-        [sharedInstance emitOnNotificationOpened:payload];
+        [sharedInstance emitOnNotificationOpened:@{@"notification": payload}];
     } else {
         // App was killed — JS bridge not ready yet; store for getInitialNotification()
         _initialNotification = userInfo;
@@ -181,15 +219,17 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
     didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken
 {
     NSString *token = [self hexStringFromData:deviceToken];
-    [sharedInstance emitOnRemoteNotificationsRegistered:token];
+    [sharedInstance emitOnRemoteNotificationsRegistered:@{@"deviceToken": token}];
 }
 
 + (void)application:(UIApplication *)application
     didFailToRegisterForRemoteNotificationsWithError:(NSError *)error
 {
-    [sharedInstance emitOnRemoteNotificationsRegistrationFailed:(double)error.code
-                                                         domain:error.domain
-                                           localizedDescription:error.localizedDescription];
+    [sharedInstance emitOnRemoteNotificationsRegistrationFailed:@{
+        @"code": @(error.code),
+        @"domain": error.domain,
+        @"localizedDescription": error.localizedDescription
+    }];
 }
 
 + (void)didReceiveRemoteNotification:(NSDictionary *)userInfo

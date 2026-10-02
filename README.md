@@ -6,6 +6,16 @@ Drop-in replacement for [`react-native-notifications`](https://github.com/wix/re
 
 ---
 
+## Requirements
+
+- React Native **New Architecture** (TurboModules / Codegen) — not compatible with the legacy bridge
+- React Native >= 0.74
+- Android minSdk 24, compileSdk 36
+- iOS 13+
+- [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging) for Android push
+
+---
+
 ## Installation
 
 ```sh
@@ -18,9 +28,36 @@ yarn add react-native-notifications-next
 bundle exec pod install
 ```
 
+Enable **Push Notifications** in Xcode → Signing & Capabilities for your app target.
+
 ### Android
 
-Add your `google-services.json` to `android/app/` and ensure the Google Services plugin is applied in your build files.
+1. Add `google-services.json` to `android/app/`
+2. Apply the Google Services plugin in your build files:
+
+**`android/build.gradle`** (root)
+```gradle
+buildscript {
+  dependencies {
+    classpath 'com.google.gms:google-services:4.4.2'
+  }
+}
+```
+
+**`android/app/build.gradle`**
+```gradle
+apply plugin: 'com.google.gms.google-services'
+```
+
+3. Declare the POST_NOTIFICATIONS permission for Android 13+ in `AndroidManifest.xml`:
+
+```xml
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+```
+
+> The FCM service (`NotificationsNextFcmService`) is automatically merged from the library's manifest — no need to re-declare it.
+
+> **Current limitation — data-only messages only.** The module only supports FCM **data messages** (payloads without a `notification` field). Notification messages and data+notification messages are not handled correctly when the app is in background or killed — in those states Firebase SDK intercepts them directly and the module's callbacks will not fire. See [Firebase message types](#firebase-message-types-android) for details.
 
 ---
 
@@ -28,36 +65,13 @@ Add your `google-services.json` to `android/app/` and ensure the Google Services
 
 ### Android
 
-**`MainApplication.kt`** — implement `INotificationsFcmApplication` to provide the FCM token:
-
-```kotlin
-class MainApplication : Application(), ReactApplication, INotificationsFcmApplication {
-  override fun getFcmToken(context: Context) = MyFcmToken.create(context)
-  // ...
-}
-```
-
-**`AndroidManifest.xml`** — declare the FCM service and the POST_NOTIFICATIONS permission (Android 13+):
-
-```xml
-<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
-<application>
-  <service
-    android:name="com.notificationsnext.NotificationsNextFcmService"
-    android:exported="false">
-    <intent-filter>
-      <action android:name="com.google.firebase.MESSAGING_EVENT" />
-    </intent-filter>
-  </service>
-</application>
-```
+No changes to `MainApplication.kt` or `MainActivity.kt` are required. The module registers its own `ActivityEventListener` to handle background-tap and cold-start intents automatically.
 
 ---
 
 ### iOS
 
-**`AppDelegate.swift`** — forward the four APNs lifecycle hooks:
+Add the following hooks to `AppDelegate.swift`:
 
 ```swift
 import NotificationsNext
@@ -69,13 +83,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    // Must be called before the React Native bridge starts
+    // Register as UNUserNotificationCenterDelegate before the React Native bridge starts.
+    // This ensures cold-start notification taps are captured for getInitialNotification().
     NotificationsNext.startMonitorNotifications()
-
-    // Cold-start: app opened from a killed state by tapping a notification
-    if let userInfo = launchOptions?[.remoteNotification] as? [AnyHashable: Any] {
-      NotificationsNextModule.setInitialNotification(userInfo)
-    }
     // ...
     return true
   }
@@ -84,7 +94,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     _ application: UIApplication,
     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
   ) {
-    NotificationsNextModule.application(application,
+    NotificationsNext.application(application,
       didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)
   }
 
@@ -92,7 +102,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     _ application: UIApplication,
     didFailToRegisterForRemoteNotificationsWithError error: Error
   ) {
-    NotificationsNextModule.application(application,
+    NotificationsNext.application(application,
       didFailToRegisterForRemoteNotificationsWithError: error)
   }
 
@@ -101,7 +111,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     didReceiveRemoteNotification userInfo: [AnyHashable: Any],
     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
   ) {
-    NotificationsNextModule.didReceiveRemoteNotification(userInfo,
+    NotificationsNext.didReceiveRemoteNotification(userInfo,
       withCompletionHandler: completionHandler)
   }
 }

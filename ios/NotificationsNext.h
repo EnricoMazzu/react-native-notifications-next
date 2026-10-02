@@ -9,7 +9,17 @@ NS_ASSUME_NONNULL_BEGIN
  * The consumer app's AppDelegate must call the static hook methods below
  * to forward APNs events to the module. See docs/implementation.md for setup.
  */
-@interface NotificationsNext : NSObject <NativeNotificationsNextSpec, UNUserNotificationCenterDelegate>
+@interface NotificationsNext : NativeNotificationsNextSpecBase <UNUserNotificationCenterDelegate>
+
+// ── Early setup ──────────────────────────────────────────────────────────
+
+/**
+ * Call from AppDelegate.application:didFinishLaunchingWithOptions: to register
+ * an early UNUserNotificationCenterDelegate before the TurboModule is initialised.
+ * This ensures cold-start notification taps are captured in _initialNotification
+ * and available via getInitialNotification() once JS is ready.
+ */
++ (void)startMonitorNotifications;
 
 // ── AppDelegate hooks ─────────────────────────────────────────────────────
 
