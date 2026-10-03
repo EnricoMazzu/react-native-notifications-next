@@ -14,8 +14,8 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableNativeArray
 import com.facebook.react.bridge.WritableNativeMap
+import com.facebook.react.bridge.WritableMap
 import com.google.firebase.messaging.FirebaseMessaging
-import org.json.JSONObject
 
 class NotificationsNextModule(reactContext: ReactApplicationContext) :
   NativeNotificationsNextSpec(reactContext), ActivityEventListener {
@@ -73,7 +73,8 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   }
 
   override fun getInitialNotification(promise: Promise) {
-    promise.resolve(InitialNotificationHolder.getAndClear())
+    val notification = InitialNotificationHolder.getAndClear()
+    promise.resolve(notification?.let { buildNotificationMap(it) })
   }
 
   override fun isRegisteredForRemoteNotifications(promise: Promise) {
@@ -153,27 +154,21 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
     })
   }
 
-  fun onForegroundNotification(
-    identifier: String, title: String?, body: String?, payload: Map<String, String>
-  ) {
+  fun onForegroundNotification(notification: NotificationData) {
     emitOnNotificationReceivedForeground(
-      wrapNotificationEvent(buildNotificationMap(identifier, title, body, payload))
+      wrapNotificationEvent(buildNotificationMap(notification))
     )
   }
 
-  fun onNotificationOpened(
-    identifier: String, title: String?, body: String?, payload: Map<String, String>
-  ) {
+  fun onNotificationOpened(notification: NotificationData) {
     emitOnNotificationOpened(
-      wrapNotificationEvent(buildNotificationMap(identifier, title, body, payload))
+      wrapNotificationEvent(buildNotificationMap(notification))
     )
   }
 
-  fun onBackgroundNotification(
-    identifier: String, title: String?, body: String?, payload: Map<String, String>
-  ) {
+  fun onBackgroundNotification(notification: NotificationData) {
     emitOnNotificationReceivedBackground(
-      wrapNotificationEvent(buildNotificationMap(identifier, title, body, payload))
+      wrapNotificationEvent(buildNotificationMap(notification))
     )
   }
 
@@ -182,19 +177,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   private fun processIntent(intent: Intent?) {
     val json = intent?.getStringExtra(PAYLOAD_KEY) ?: return
     try {
-      val obj = JSONObject(json)
-      val map = Arguments.createMap().apply {
-        putString("identifier", obj.optString("identifier"))
-        obj.optString("title").takeIf { it.isNotEmpty() }?.let { putString("title", it) }
-        obj.optString("body").takeIf { it.isNotEmpty() }?.let { putString("body", it) }
-        obj.optString("sound").takeIf { it.isNotEmpty() }?.let { putString("sound", it) }
-        val payloadMap = Arguments.createMap()
-        obj.optJSONObject("payload")?.keys()?.forEach { k ->
-          payloadMap.putString(k, obj.optJSONObject("payload")!!.optString(k))
-        }
-        putMap("payload", payloadMap)
-      }
-      InitialNotificationHolder.set(map)
+      InitialNotificationHolder.set(NotificationData.fromIntentJson(json))
       // Prevent double-processing if the bridge restarts (dev mode, JS error recovery):
       // the Activity intent persists across bridge restarts, so without this removal
       // initialize() would re-populate the holder with a stale payload on each restart.
@@ -204,39 +187,21 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
 
   private fun emitNotificationOpenedFromJson(json: String) {
     try {
-      val obj = JSONObject(json)
-      val customPayload = obj.optJSONObject("payload")?.let { p ->
-        buildMap {
-          p.keys().forEach { k -> put(k, p.optString(k)) }
-          obj.optString("sound").takeIf { it.isNotEmpty() }?.let { put("sound", it) }
-        }
-      } ?: emptyMap()
-      emitOnNotificationOpened(
-        wrapNotificationEvent(
-          buildNotificationMap(
-            identifier = obj.optString("identifier"),
-            title = obj.optString("title").takeIf { it.isNotEmpty() },
-            body = obj.optString("body").takeIf { it.isNotEmpty() },
-            data = customPayload
-          )
-        )
-      )
+      onNotificationOpened(NotificationData.fromIntentJson(json))
     } catch (_: Exception) {}
   }
 
   private fun wrapNotificationEvent(notificationPayload: ReadableMap): ReadableMap =
     Arguments.createMap().apply { putMap("notification", notificationPayload) }
 
-  private fun buildNotificationMap(
-    identifier: String, title: String?, body: String?, data: Map<String, String>
-  ): ReadableMap {
+  private fun buildNotificationMap(notification: NotificationData): WritableMap {
     val payloadMap = Arguments.createMap()
-    data.forEach { (k, v) -> payloadMap.putString(k, v) }
+    notification.payload.forEach { (key, value) -> payloadMap.putString(key, value) }
     return Arguments.createMap().apply {
-      putString("identifier", identifier)
-      title?.let { putString("title", it) }
-      body?.let { putString("body", it) }
-      data["sound"]?.let { putString("sound", it) }
+      putString("identifier", notification.identifier)
+      notification.title?.let { putString("title", it) }
+      notification.body?.let { putString("body", it) }
+      notification.payload["sound"]?.let { putString("sound", it) }
       putMap("payload", payloadMap)
     }
   }

@@ -13,12 +13,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.facebook.common.logging.FLog
 import com.google.firebase.messaging.RemoteMessage
+import com.mzzlab.rn.notificationsnext.NotificationData
 import com.mzzlab.rn.notificationsnext.NotificationService
 import com.mzzlab.rn.notificationsnext.NotificationsNextEmitter
 import com.mzzlab.rn.notificationsnext.NotificationsNextModule
 import com.mzzlab.rn.notificationsnext.NotificationsNextModule.Companion.PAYLOAD_KEY
 import com.mzzlab.rn.notificationsnext.NotificationsNextModuleHolder
-import org.json.JSONObject
 
 class DefaultNotificationService: NotificationService {
 
@@ -32,6 +32,15 @@ class DefaultNotificationService: NotificationService {
       putAll(message.data)
       sound?.let { put("sound", it) }
     }
+    val channelId = message.data["android.channelId"] ?: DEFAULT_CHANNEL_ID
+    val notification = NotificationData(
+      identifier = id,
+      title = title,
+      body = body,
+      sound = sound,
+      payload = customPayload,
+      channelId = channelId
+    )
 
     val appVisible = ProcessLifecycleOwner.get().lifecycle.currentState
       .isAtLeast(Lifecycle.State.STARTED)
@@ -42,21 +51,13 @@ class DefaultNotificationService: NotificationService {
       // If module is not yet initialized (startup race), drop silently: the app is on screen
       // and posting a heads-up banner would be wrong.
       if (moduleActive) {
-        NotificationsNextEmitter.emitForegroundNotification(id, title, body, customPayload)
+        NotificationsNextEmitter.emitForegroundNotification(notification)
       }
     } else {
       // App in background or killed — post local notification so the system shows a banner.
-      val payloadJson = buildPayloadJson(id, title, body, sound, customPayload)
-      val channelId = message.data["android.channelId"]
-        ?: DEFAULT_CHANNEL_ID
-
       postNotification(
         context = applicationContext,
-        id = id,
-        title = title,
-        body = body,
-        channelId = channelId,
-        payloadJson = payloadJson
+        notification = notification
       )
 
       // Do NOT write to InitialNotificationHolder here:
@@ -67,25 +68,11 @@ class DefaultNotificationService: NotificationService {
       // the PAYLOAD_KEY from the Activity intent when the user actually taps to open the app.
 
       if (moduleActive) {
-        NotificationsNextEmitter.emitBackgroundNotification(id, title, body, customPayload)
+        NotificationsNextEmitter.emitBackgroundNotification(notification)
       }
     }
 
   }
-
-  private fun buildPayloadJson(
-    id: String,
-    title: String?,
-    body: String?,
-    sound: String?,
-    data: Map<String, String>
-  ): String = JSONObject().apply {
-    put("identifier", id)
-    title?.let { put("title", it) }
-    body?.let { put("body", it) }
-    sound?.let { put("sound", it) }
-    put("payload", JSONObject(data))
-  }.toString()
 
   companion object {
     const val LOG_TAG = "DefaultNotificationService"
@@ -101,20 +88,17 @@ class DefaultNotificationService: NotificationService {
      */
     fun postNotification(
       context: Context,
-      id: String,
-      title: String?,
-      body: String?,
-      channelId: String,
-      payloadJson: String
+      notification: NotificationData
     ) {
       val notificationManager = context.getSystemService(NotificationManager::class.java) ?: return
+      val channelId = notification.channelId ?: DEFAULT_CHANNEL_ID
       createChannelIfMissing(notificationManager, channelId)
 
       val launchIntent = context.packageManager
         .getLaunchIntentForPackage(context.packageName)
         ?.apply {
           flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-          putExtra(PAYLOAD_KEY, payloadJson)
+          putExtra(PAYLOAD_KEY, notification.toIntentJson())
         } ?: return
 
       val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
@@ -122,17 +106,22 @@ class DefaultNotificationService: NotificationService {
       else
         PendingIntent.FLAG_UPDATE_CURRENT
 
-      val pi = PendingIntent.getActivity(context, id.hashCode(), launchIntent, flags)
+      val pi = PendingIntent.getActivity(
+        context,
+        notification.identifier.hashCode(),
+        launchIntent,
+        flags
+      )
 
-      val notification = NotificationCompat.Builder(context, channelId)
-        .setContentTitle(title)
-        .setContentText(body)
+      val platformNotification = NotificationCompat.Builder(context, channelId)
+        .setContentTitle(notification.title)
+        .setContentText(notification.body)
         .setSmallIcon(R.drawable.ic_dialog_info)
         .setContentIntent(pi)
         .setAutoCancel(true)
         .build()
 
-      notificationManager.notify(id.hashCode(), notification)
+      notificationManager.notify(notification.identifier.hashCode(), platformNotification)
     }
 
     private fun createChannelIfMissing(

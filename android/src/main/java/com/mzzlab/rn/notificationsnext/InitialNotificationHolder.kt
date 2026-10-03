@@ -1,7 +1,7 @@
 package com.mzzlab.rn.notificationsnext
 
-import com.facebook.react.bridge.ReadableMap
-import com.facebook.react.bridge.WritableMap
+import java.util.Collections
+import java.util.HashMap
 
 /**
  * Holds the notification that cold-started the app (tapped from killed state).
@@ -9,15 +9,16 @@ import com.facebook.react.bridge.WritableMap
  */
 object InitialNotificationHolder {
 
-  @Volatile private var notification: WritableMap? = null
+  @Volatile private var notification: NotificationData? = null
 
-  fun set(payload: WritableMap) {
-    notification = payload
+  fun set(notification: NotificationData) {
+    val immutablePayload = Collections.unmodifiableMap(HashMap(notification.payload))
+    this.notification = notification.copy(payload = immutablePayload)
   }
 
-  fun getAndClear(): ReadableMap? {
-    val n = notification
+  fun getAndClear(): NotificationData? {
+    val current = notification
     notification = null
-    return n
+    return current
   }
 }

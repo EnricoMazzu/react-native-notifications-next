@@ -18,15 +18,15 @@ object NotificationsNextEmitter {
 
   // ── Notifications ─────────────────────────────────────────────────────────
 
-  fun emitForegroundNotification(identifier: String, title: String?, body: String?, payload: Map<String, String>) {
-    NotificationsNextModuleHolder.get()?.onForegroundNotification(identifier, title, body, payload)
+  fun emitForegroundNotification(notification: NotificationData) {
+    NotificationsNextModuleHolder.get()?.onForegroundNotification(notification)
   }
 
-  fun emitNotificationOpened(identifier: String, title: String?, body: String?, payload: Map<String, String>) {
-    NotificationsNextModuleHolder.get()?.onNotificationOpened(identifier, title, body, payload)
+  fun emitNotificationOpened(notification: NotificationData) {
+    NotificationsNextModuleHolder.get()?.onNotificationOpened(notification)
   }
 
-  fun emitBackgroundNotification(identifier: String, title: String?, body: String?, payload: Map<String, String>) {
-    NotificationsNextModuleHolder.get()?.onBackgroundNotification(identifier, title, body, payload)
+  fun emitBackgroundNotification(notification: NotificationData) {
+    NotificationsNextModuleHolder.get()?.onBackgroundNotification(notification)
   }
 }
