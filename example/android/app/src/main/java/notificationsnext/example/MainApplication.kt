@@ -1,6 +1,7 @@
 package notificationsnext.example
 
 import android.app.Application
+import com.facebook.common.logging.FLog
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -22,6 +23,8 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+    FLog.setMinimumLoggingLevel(FLog.DEBUG)
+    FLog.d("MainApplication", "onCreate")
     loadReactNative(this)
   }
 }

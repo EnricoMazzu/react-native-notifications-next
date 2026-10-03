@@ -1,8 +1,11 @@
-import { applicationDefault, initializeApp } from 'firebase-admin/app';
+import { cert, initializeApp } from 'firebase-admin/app';
 import { getMessaging } from 'firebase-admin/messaging';
 import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// Set the path to your service account JSON file
+// export GOOGLE_APPLICATION_CREDENTIALS='/path/to/your/service-account.json'
 
 const templateName = process.argv[2] ?? 'data-message.json';
 const templatesDirectory = fileURLToPath(
@@ -49,7 +52,18 @@ try {
     );
   }
 
-  initializeApp({ credential: applicationDefault() });
+  // GOOGLE_APPLICATION_CREDENTIALS must point to a private service-account JSON,
+  // not the app's google-services.json; keep that key outside the repository.
+  const credentialsPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+  if (!credentialsPath) {
+    throw new Error(
+      'Set GOOGLE_APPLICATION_CREDENTIALS to the service-account JSON path.'
+    );
+  }
+
+  console.log(`Using service account credentials: ${credentialsPath}`);
+  const serviceAccount = JSON.parse(await readFile(credentialsPath, 'utf8'));
+  initializeApp({ credential: cert(serviceAccount) });
 
   const messageId = await getMessaging().send(message);
 

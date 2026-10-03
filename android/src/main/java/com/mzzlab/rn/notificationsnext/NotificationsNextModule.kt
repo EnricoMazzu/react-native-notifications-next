@@ -1,15 +1,12 @@
 package com.mzzlab.rn.notificationsnext
 
-import android.R
 import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
-import android.content.Context
 import android.content.Intent
 import android.os.Build
-import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.facebook.common.logging.FLog
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -27,6 +24,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
 
   override fun initialize() {
     super.initialize()
+    FLog.d(LOG_TAG, "initialize called")
     NotificationsNextModuleHolder.set(this)
     reactApplicationContext.addActivityEventListener(this)
     // Cold-start: app avviata da tap su notifica (process killed → tap → onCreate)
@@ -34,6 +32,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   }
 
   override fun invalidate() {
+    FLog.d(LOG_TAG, "invalidate called")
     reactApplicationContext.removeActivityEventListener(this)
     NotificationsNextModuleHolder.set(null)
     super.invalidate()
@@ -56,9 +55,11 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   // ── Commands ──────────────────────────────────────────────────────────────
 
   override fun registerRemoteNotifications() {
+    FLog.d(LOG_TAG, "registerRemoteNotifications called")
     FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
       if (task.isSuccessful) {
         val token = task.result ?: return@addOnCompleteListener
+        FLog.d(LOG_TAG, "registerRemoteNotifications called $token")
         onTokenReceived(token)
       } else {
         val ex = task.exception
@@ -241,60 +242,12 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   }
 
   companion object {
+    const val LOG_TAG = NativeNotificationsNextSpec.NAME
+
     const val NAME = NativeNotificationsNextSpec.NAME
 
     /** Intent extra key che trasporta il payload JSON della notifica. */
     const val PAYLOAD_KEY = "com.mzzlab.rn.notificationsnext"
 
-    /** Default channel creato automaticamente se nessun channelId è specificato nel payload FCM. */
-    const val DEFAULT_CHANNEL_ID = "notificationsnext_default"
-
-    /**
-     * Crea e posta una notifica locale con un PendingIntent che trasporta il payload JSON.
-     * Usato dal FcmService nel path background.
-     * L'icona piccola usa `android.R.drawable.ic_dialog_info` come placeholder —
-     * il consumer app dovrebbe estendere il servizio per usare la propria risorsa.
-     */
-    fun postNotification(
-      context: Context,
-      id: String,
-      title: String?,
-      body: String?,
-      channelId: String,
-      payloadJson: String
-    ) {
-      val nm = context.getSystemService(NotificationManager::class.java) ?: return
-
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-          nm.getNotificationChannel(channelId) == null) {
-        nm.createNotificationChannel(
-          NotificationChannel(channelId, channelId, NotificationManager.IMPORTANCE_HIGH)
-        )
-      }
-
-      val launchIntent = context.packageManager
-        .getLaunchIntentForPackage(context.packageName)
-        ?.apply {
-          flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-          putExtra(PAYLOAD_KEY, payloadJson)
-        } ?: return
-
-      val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-      else
-        PendingIntent.FLAG_UPDATE_CURRENT
-
-      val pi = PendingIntent.getActivity(context, id.hashCode(), launchIntent, flags)
-
-      val notification = NotificationCompat.Builder(context, channelId)
-        .setContentTitle(title)
-        .setContentText(body)
-        .setSmallIcon(R.drawable.ic_dialog_info)
-        .setContentIntent(pi)
-        .setAutoCancel(true)
-        .build()
-
-      nm.notify(id.hashCode(), notification)
-    }
   }
 }
