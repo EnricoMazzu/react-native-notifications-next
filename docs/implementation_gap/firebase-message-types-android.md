@@ -65,7 +65,7 @@ e mostra la notifica autonomamente.
 
 Al tap Firebase inserisce nell'intent i campi `data` come extra **individuali**
 (es. `intent.getStringExtra("android_channel_id")`), **non** come JSON sotto `PAYLOAD_KEY`.
-`processIntent()` cerca `intent.getStringExtra("com.notificationsnext.payload")` →
+`processIntent()` cerca `intent.getStringExtra("com.mzzlab.rn.notificationsnext")` →
 non trova niente.
 
 - `getInitialNotification()` = `null`. **ROTTO.**

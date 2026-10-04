@@ -23,8 +23,8 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   override fun getName() = NAME
 
   override fun initialize() {
-    super.initialize()
     FLog.d(LOG_TAG, "initialize called")
+    super.initialize()
     NotificationsNextModuleHolder.set(this)
     reactApplicationContext.addActivityEventListener(this)
     // Cold-start: app avviata da tap su notifica (process killed → tap → onCreate)
@@ -41,6 +41,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   // ── ActivityEventListener ──────────────────────────────────────────────────
 
   override fun onNewIntent(intent: Intent) {
+    FLog.d(LOG_TAG, "onNewIntent called")
     // App era in background → utente tappa la notifica → onNewIntent
     val json = intent.getStringExtra(PAYLOAD_KEY) ?: return
     emitNotificationOpenedFromJson(json)
@@ -73,11 +74,13 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   }
 
   override fun getInitialNotification(promise: Promise) {
+    FLog.d(LOG_TAG, "getInitialNotification called")
     val notification = InitialNotificationHolder.getAndClear()
     promise.resolve(notification?.let { buildNotificationMap(it) })
   }
 
   override fun isRegisteredForRemoteNotifications(promise: Promise) {
+    FLog.d(LOG_TAG, "isRegisteredForRemoteNotifications called")
     val enabled = NotificationManagerCompat.from(reactApplicationContext)
       .areNotificationsEnabled()
     promise.resolve(enabled)
@@ -86,6 +89,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   // ── Channels (Android API 26+) ────────────────────────────────────────────
 
   override fun setNotificationChannel(channel: ReadableMap) {
+    FLog.d(LOG_TAG, "setNotificationChannel called")
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val nm = reactApplicationContext
       .getSystemService(NotificationManager::class.java) ?: return
@@ -100,12 +104,14 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   }
 
   override fun channelExists(channelId: String, promise: Promise) {
+    FLog.d(LOG_TAG, "channelExists called")
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) { promise.resolve(false); return }
     val nm = reactApplicationContext.getSystemService(NotificationManager::class.java)
     promise.resolve(nm?.getNotificationChannel(channelId) != null)
   }
 
   override fun channelBlocked(channelId: String, promise: Promise) {
+    FLog.d(LOG_TAG, "channelBlocked called")
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) { promise.resolve(false); return }
     val nm = reactApplicationContext.getSystemService(NotificationManager::class.java)
     val ch = nm?.getNotificationChannel(channelId)
@@ -113,6 +119,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   }
 
   override fun getChannels(promise: Promise) {
+    FLog.d(LOG_TAG, "getChannels called")
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
       promise.resolve(WritableNativeArray()); return
     }
@@ -124,6 +131,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
 
 
   override fun deleteNotificationChannel(channelId: String) {
+    FLog.d(LOG_TAG, "deleteNotificationChannel called")
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val nm = reactApplicationContext.getSystemService(NotificationManager::class.java)
     nm?.deleteNotificationChannel(channelId)
@@ -132,6 +140,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   // ── iOS-only stub ──────────────────────────────────────────────────────────
 
   override fun abandonPermissions() {
+    FLog.d(LOG_TAG, "abandonPermissions called")
     // iOS only — no-op on Android
   }
 
@@ -141,12 +150,14 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   // Firme derivate dalla spec aggiornata — verificare dopo `yarn prepare`.
 
   fun onTokenReceived(deviceToken: String) {
+    FLog.d(LOG_TAG, "onTokenReceived called")
     emitOnRemoteNotificationsRegistered(WritableNativeMap().apply {
       putString("deviceToken", deviceToken)
     })
   }
 
   fun onTokenRegistrationFailed(code: Int, domain: String, localizedDescription: String) {
+    FLog.d(LOG_TAG, "onTokenRegistrationFailed called")
     emitOnRemoteNotificationsRegistrationFailed(WritableNativeMap().apply {
       putInt("code", code)
       putString("domain", domain)
@@ -155,18 +166,21 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   }
 
   fun onForegroundNotification(notification: NotificationData) {
+    FLog.d(LOG_TAG, "onForegroundNotification called")
     emitOnNotificationReceivedForeground(
       wrapNotificationEvent(buildNotificationMap(notification))
     )
   }
 
   fun onNotificationOpened(notification: NotificationData) {
+    FLog.d(LOG_TAG, "onNotificationOpened called")
     emitOnNotificationOpened(
       wrapNotificationEvent(buildNotificationMap(notification))
     )
   }
 
   fun onBackgroundNotification(notification: NotificationData) {
+    FLog.d(LOG_TAG, "onBackgroundNotification called")
     emitOnNotificationReceivedBackground(
       wrapNotificationEvent(buildNotificationMap(notification))
     )
@@ -175,6 +189,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   // ── Helpers ────────────────────────────────────────────────────────────────
 
   private fun processIntent(intent: Intent?) {
+    FLog.d(LOG_TAG, "processIntent called")
     val json = intent?.getStringExtra(PAYLOAD_KEY) ?: return
     try {
       InitialNotificationHolder.set(NotificationData.fromIntentJson(json))
@@ -182,19 +197,25 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
       // the Activity intent persists across bridge restarts, so without this removal
       // initialize() would re-populate the holder with a stale payload on each restart.
       intent.removeExtra(PAYLOAD_KEY)
-    } catch (_: Exception) {}
+    } catch (ex: Exception) {
+      FLog.e(LOG_TAG, "processIntent exception",ex)
+    }
   }
 
   private fun emitNotificationOpenedFromJson(json: String) {
+    FLog.d(LOG_TAG, "emitNotificationOpenedFromJson called")
     try {
       onNotificationOpened(NotificationData.fromIntentJson(json))
     } catch (_: Exception) {}
   }
 
-  private fun wrapNotificationEvent(notificationPayload: ReadableMap): ReadableMap =
-    Arguments.createMap().apply { putMap("notification", notificationPayload) }
+  private fun wrapNotificationEvent(notificationPayload: ReadableMap): ReadableMap {
+    FLog.d(LOG_TAG, "wrapNotificationEvent called")
+    return Arguments.createMap().apply { putMap("notification", notificationPayload) }
+  }
 
   private fun buildNotificationMap(notification: NotificationData): WritableMap {
+    FLog.d(LOG_TAG, "buildNotificationMap called")
     val payloadMap = Arguments.createMap()
     notification.payload.forEach { (key, value) -> payloadMap.putString(key, value) }
     return Arguments.createMap().apply {

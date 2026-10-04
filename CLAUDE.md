@@ -44,10 +44,10 @@ Il modulo è progettato per essere usato in `AppHubFE` (app Credit Agricole).
 |---|---|
 | `src/NativeNotificationsNext.ts` | **Spec Codegen** — contratto ufficiale del modulo; non modificare senza aggiornare i nativi |
 | `src/index.tsx` | Entry point JS — ri-esporta il modulo nativo e i tipi pubblici |
-| `android/src/main/java/com/notificationsnext/NotificationsNextModule.kt` | Implementazione Android — estende la classe base generata da Codegen |
+| `android/src/main/java/com/mzzlab/rn/notificationsnext/NotificationsNextModule.kt` | Implementazione Android (`com.mzzlab.rn.notificationsnext`) — estende la classe base generata da Codegen |
 | `ios/NotificationsNext.mm` | Implementazione iOS — implementa il protocollo generato da Codegen |
 | `ios/NotificationsNext.h` | Header iOS |
-| `android/build.gradle` | Config Android — namespace `com.notificationsnext` |
+| `android/build.gradle` | Config Android — namespace `com.mzzlab.rn.notificationsnext` |
 | `NotificationsNext.podspec` | Config iOS CocoaPods |
 | `package.json` → `codegenConfig` | Configura Codegen: nome spec `NotificationsNextSpec`, sorgente `src/` |
 
@@ -96,7 +96,7 @@ Derivate dall'analisi di `AppHubFE` — vedere il documento di riferimento per i
 ## Codegen — come funziona
 
 1. Codegen legge `src/NativeNotificationsNext.ts` (file `Native*.ts` in `jsSrcsDir`).
-2. Genera la classe base Android `NativeNotificationsNextSpec` (in `android/build/`) e il protocollo iOS `NativeNotificationsNextSpec` (in `build/generated/ios/`).
+2. Genera la classe base Android `NativeNotificationsNextSpec` nel package `com.mzzlab.rn.notificationsnext` (in `android/build/`) e il protocollo iOS `NativeNotificationsNextSpec` (in `build/generated/ios/`).
 3. `NotificationsNextModule.kt` deve estendere la classe base generata.
 4. `NotificationsNext.mm` deve implementare il protocollo generato.
 5. Qualsiasi modifica alla spec richiede rigenerazione (`yarn prepare` o build nativa).

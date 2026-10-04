@@ -16,7 +16,6 @@ import com.google.firebase.messaging.RemoteMessage
 import com.mzzlab.rn.notificationsnext.NotificationData
 import com.mzzlab.rn.notificationsnext.NotificationService
 import com.mzzlab.rn.notificationsnext.NotificationsNextEmitter
-import com.mzzlab.rn.notificationsnext.NotificationsNextModule
 import com.mzzlab.rn.notificationsnext.NotificationsNextModule.Companion.PAYLOAD_KEY
 import com.mzzlab.rn.notificationsnext.NotificationsNextModuleHolder
 
@@ -45,6 +44,8 @@ class DefaultNotificationService: NotificationService {
     val appVisible = ProcessLifecycleOwner.get().lifecycle.currentState
       .isAtLeast(Lifecycle.State.STARTED)
     val moduleActive = NotificationsNextModuleHolder.isActive()
+
+    FLog.d(LOG_TAG, "processRemoteMessage appVisible:$appVisible ; moduleActive:$moduleActive")
 
     if (appVisible) {
       // App is visible — deliver directly to JS, no local notification.
