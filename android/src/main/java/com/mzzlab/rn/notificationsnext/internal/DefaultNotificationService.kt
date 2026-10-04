@@ -23,22 +23,9 @@ class DefaultNotificationService: NotificationService {
 
   override fun processRemoteMessage(message: RemoteMessage, applicationContext: Context) {
     FLog.d(LOG_TAG, "processRemoteMessage start")
-    val id = message.messageId ?: System.currentTimeMillis().toString()
-    val title = message.notification?.title ?: message.data["title"]
-    val body = message.notification?.body ?: message.data["body"]
-    val sound = message.notification?.sound ?: message.data["sound"]
-    val customPayload = buildMap {
-      putAll(message.data)
-      sound?.let { put("sound", it) }
-    }
-    val channelId = message.data["android.channelId"] ?: DEFAULT_CHANNEL_ID
-    val notification = NotificationData(
-      identifier = id,
-      title = title,
-      body = body,
-      sound = sound,
-      payload = customPayload,
-      channelId = channelId
+    val notification = RemoteMessageMapper.map(
+      message = message,
+      fallbackIdentifier = System.currentTimeMillis().toString()
     )
 
     val appVisible = ProcessLifecycleOwner.get().lifecycle.currentState
