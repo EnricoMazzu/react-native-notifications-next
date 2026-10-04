@@ -75,6 +75,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
 
   override fun getInitialNotification(promise: Promise) {
     FLog.d(LOG_TAG, "getInitialNotification called")
+    processIntent(reactApplicationContext.currentActivity?.intent)
     val notification = InitialNotificationHolder.getAndClear()
     promise.resolve(notification?.let { buildNotificationMap(it) })
   }
@@ -191,6 +192,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   private fun processIntent(intent: Intent?) {
     FLog.d(LOG_TAG, "processIntent called")
     val json = intent?.getStringExtra(PAYLOAD_KEY) ?: return
+    FLog.d(LOG_TAG, "json? ${json.isNotEmpty()}")
     try {
       InitialNotificationHolder.set(NotificationData.fromIntentJson(json))
       // Prevent double-processing if the bridge restarts (dev mode, JS error recovery):

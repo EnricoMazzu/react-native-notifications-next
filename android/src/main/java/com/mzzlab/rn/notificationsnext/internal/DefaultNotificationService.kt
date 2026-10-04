@@ -65,8 +65,8 @@ class DefaultNotificationService: NotificationService {
       // - killed app: this process is isolated, the set would be lost when the process dies
       // - background app: writing here would cause getInitialNotification() to return a false
       //   positive if the bridge restarts before the user taps the notification
-      // The holder is populated exclusively by processIntent() in initialize(), which reads
-      // the PAYLOAD_KEY from the Activity intent when the user actually taps to open the app.
+      // The holder is populated by processIntent() during module initialization or when
+      // getInitialNotification() reads the Activity intent after the user taps to open the app.
 
       if (moduleActive) {
         NotificationsNextEmitter.emitBackgroundNotification(notification)

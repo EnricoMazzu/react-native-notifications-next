@@ -120,6 +120,14 @@ initialize() viene chiamato di nuovo:
   → getInitialNotification() → null ✅  (nessun falso positivo)
 ```
 
+### App chiusa con Back, processo React Native ancora vivo
+
+Se Back termina l'Activity ma il processo/modulo React Native viene riutilizzato, il tap avvia una nuova
+Activity con `PAYLOAD_KEY` nel launch intent. Non essendoci un'Activity precedente, il tap non passa da
+`onNewIntent()`. `getInitialNotification()` rilegge quindi l'intent dell'Activity corrente tramite
+`processIntent()` e restituisce il payload; il tap viene esposto come notifica iniziale, non come evento
+`onNotificationOpened`.
+
 ---
 
 ## Riepilogo
@@ -135,7 +143,7 @@ initialize() viene chiamato di nuovo:
 
 ## Invarianti
 
-- `InitialNotificationHolder` è scritto **esclusivamente** da `processIntent()` in `initialize()` — unico punto in cui si ha la certezza che l'utente ha tappato la notifica per aprire l'app.
+- `InitialNotificationHolder` viene scritto da `processIntent()` durante `initialize()` o quando `getInitialNotification()` legge l'intent dell'Activity corrente.
 - `DefaultNotificationService` non ha dipendenze da `InitialNotificationHolder`.
 - `processIntent` rimuove `PAYLOAD_KEY` dall'intent dopo la prima lettura: l'operazione è idempotente rispetto ai bridge restart.
 - `emitBackgroundNotification` viene chiamato solo se `moduleActive = true`: nessuna chiamata a vuoto su istanze null.

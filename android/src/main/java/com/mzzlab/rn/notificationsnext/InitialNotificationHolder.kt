@@ -5,7 +5,7 @@ import java.util.HashMap
 
 /**
  * Holds the notification that cold-started the app (tapped from killed state).
- * The FcmService writes here; getInitialNotification() reads and clears it once.
+ * NotificationsNextModule writes here after reading the launch intent; getInitialNotification() clears it.
  */
 object InitialNotificationHolder {
 
