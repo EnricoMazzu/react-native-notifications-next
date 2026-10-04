@@ -14,9 +14,9 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.facebook.common.logging.FLog
 import com.google.firebase.messaging.RemoteMessage
 import com.mzzlab.rn.notificationsnext.NotificationData
+import com.mzzlab.rn.notificationsnext.NotificationIntentUtils
 import com.mzzlab.rn.notificationsnext.NotificationService
 import com.mzzlab.rn.notificationsnext.NotificationsNextEmitter
-import com.mzzlab.rn.notificationsnext.NotificationsNextModule.Companion.PAYLOAD_KEY
 import com.mzzlab.rn.notificationsnext.NotificationsNextModuleHolder
 
 class DefaultNotificationService: NotificationService {
@@ -86,7 +86,7 @@ class DefaultNotificationService: NotificationService {
         .getLaunchIntentForPackage(context.packageName)
         ?.apply {
           flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-          putExtra(PAYLOAD_KEY, notification.toIntentJson())
+          putExtra(NotificationIntentUtils.EXTRA_NOTIFICATION_DATA, notification.toBundle())
         } ?: return
 
       val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)

@@ -43,8 +43,13 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   override fun onNewIntent(intent: Intent) {
     FLog.d(LOG_TAG, "onNewIntent called")
     // App era in background → utente tappa la notifica → onNewIntent
-    val json = intent.getStringExtra(PAYLOAD_KEY) ?: return
-    emitNotificationOpenedFromJson(json)
+    if (!NotificationIntentUtils.isNotificationIntent(intent)) return
+    try {
+      val notificationData = NotificationIntentUtils.getNotificationData(intent) ?: return
+      onNotificationOpened(notificationData)
+    } catch (ex: Exception) {
+      FLog.e(LOG_TAG, "Failed to read notification from intent", ex)
+    }
     // Azzerare il holder evita che getInitialNotification() restituisca questo payload
     InitialNotificationHolder.getAndClear()
   }
@@ -191,24 +196,18 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
 
   private fun processIntent(intent: Intent?) {
     FLog.d(LOG_TAG, "processIntent called")
-    val json = intent?.getStringExtra(PAYLOAD_KEY) ?: return
-    FLog.d(LOG_TAG, "json? ${json.isNotEmpty()}")
+    val notificationIntent = intent ?: return
+    if (!NotificationIntentUtils.isNotificationIntent(notificationIntent)) return
     try {
-      InitialNotificationHolder.set(NotificationData.fromIntentJson(json))
+      val notificationData = NotificationIntentUtils.getNotificationData(notificationIntent) ?: return
+      InitialNotificationHolder.set(notificationData)
       // Prevent double-processing if the bridge restarts (dev mode, JS error recovery):
       // the Activity intent persists across bridge restarts, so without this removal
       // initialize() would re-populate the holder with a stale payload on each restart.
-      intent.removeExtra(PAYLOAD_KEY)
+      notificationIntent.removeExtra(NotificationIntentUtils.EXTRA_NOTIFICATION_DATA)
     } catch (ex: Exception) {
       FLog.e(LOG_TAG, "processIntent exception",ex)
     }
-  }
-
-  private fun emitNotificationOpenedFromJson(json: String) {
-    FLog.d(LOG_TAG, "emitNotificationOpenedFromJson called")
-    try {
-      onNotificationOpened(NotificationData.fromIntentJson(json))
-    } catch (_: Exception) {}
   }
 
   private fun wrapNotificationEvent(notificationPayload: ReadableMap): ReadableMap {
@@ -233,9 +232,6 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
     const val LOG_TAG = NativeNotificationsNextSpec.NAME
 
     const val NAME = NativeNotificationsNextSpec.NAME
-
-    /** Intent extra key che trasporta il payload JSON della notifica. */
-    const val PAYLOAD_KEY = "com.mzzlab.rn.notificationsnext"
 
   }
 }

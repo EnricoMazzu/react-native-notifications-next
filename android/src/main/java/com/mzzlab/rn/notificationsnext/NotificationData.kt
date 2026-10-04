@@ -1,6 +1,6 @@
 package com.mzzlab.rn.notificationsnext
 
-import org.json.JSONObject
+import android.os.Bundle
 
 data class NotificationData(
   val identifier: String,
@@ -10,33 +10,32 @@ data class NotificationData(
   val payload: Map<String, String> = emptyMap(),
   val channelId: String? = null
 ) {
-  fun toIntentJson(): String = JSONObject().apply {
-    put("identifier", identifier)
-    title?.let { put("title", it) }
-    body?.let { put("body", it) }
-    sound?.let { put("sound", it) }
-    put("payload", JSONObject(payload))
-  }.toString()
+  fun toBundle(): Bundle = Bundle().apply {
+    putString("identifier", identifier)
+    putString("title", title)
+    putString("body", body)
+    putString("sound", sound)
+    putString("channelId", channelId)
+    putBundle("payload", Bundle().apply {
+      payload.forEach { (key, value) -> putString(key, value) }
+    })
+  }
 
   companion object {
-    fun fromIntentJson(json: String): NotificationData {
-      val jsonObject = JSONObject(json)
-      val payload = jsonObject.optJSONObject("payload")?.let { payloadObject ->
-        buildMap {
-          payloadObject.keys().forEach { key ->
-            put(key, payloadObject.optString(key))
-          }
-        }
+    fun fromBundle(bundle: Bundle): NotificationData {
+      val payloadBundle = bundle.getBundle("payload")
+      val payload = payloadBundle?.keySet()?.associateWith { key ->
+        payloadBundle.getString(key).orEmpty()
       } ?: emptyMap()
 
       return NotificationData(
-        identifier = jsonObject.optString("identifier"),
-        title = jsonObject.optString("title").takeIf { it.isNotEmpty() },
-        body = jsonObject.optString("body").takeIf { it.isNotEmpty() },
-        sound = jsonObject.optString("sound").takeIf { it.isNotEmpty() }
+        identifier = bundle.getString("identifier").orEmpty(),
+        title = bundle.getString("title"),
+        body = bundle.getString("body"),
+        sound = bundle.getString("sound")
           ?: payload["sound"],
         payload = payload,
-        channelId = payload["android.channelId"]
+        channelId = bundle.getString("channelId") ?: payload["android.channelId"]
       )
     }
   }

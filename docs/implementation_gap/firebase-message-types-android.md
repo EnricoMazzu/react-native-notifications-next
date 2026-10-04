@@ -21,7 +21,7 @@ val customPayload = message.data.toMap()                           // pieno
 `onNotificationReceivedForeground` fires con tutti i campi. **Funziona.**
 
 ### Background
-`postNotification()` crea la notifica locale con il payload JSON nell'extra `PAYLOAD_KEY`.
+`postNotification()` crea la notifica locale con i dati della notifica in un `Bundle` nell'extra `PAYLOAD_KEY`.
 Al tap → `onNewIntent` legge `PAYLOAD_KEY` → `onNotificationOpened` fires. **Funziona.**
 
 ### Killed
@@ -64,8 +64,8 @@ Stesso comportamento del notification message — Firebase SDK bypassa `onMessag
 e mostra la notifica autonomamente.
 
 Al tap Firebase inserisce nell'intent i campi `data` come extra **individuali**
-(es. `intent.getStringExtra("android_channel_id")`), **non** come JSON sotto `PAYLOAD_KEY`.
-`processIntent()` cerca `intent.getStringExtra("com.mzzlab.rn.notificationsnext")` →
+(es. `intent.getStringExtra("android_channel_id")`), non nel `Bundle` sotto `PAYLOAD_KEY` creato dal modulo.
+`processIntent()` cerca `intent.getBundleExtra("com.mzzlab.rn.notificationsnext")` →
 non trova niente.
 
 - `getInitialNotification()` = `null`. **ROTTO.**

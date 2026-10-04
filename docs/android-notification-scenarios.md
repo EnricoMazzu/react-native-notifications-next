@@ -61,7 +61,7 @@ FCM data message
 Utente tappa la notifica:
   └─> Activity.onNewIntent(intent con PAYLOAD_KEY)
         └─> NotificationsNextModule.onNewIntent(intent)
-              → emitNotificationOpenedFromJson(json)
+              → emitNotificationOpenedFromBundle(bundle)
                     └─> emitOnNotificationOpened({ notification: {...} })
                           └─> JS callback ✅
               → InitialNotificationHolder.getAndClear()
@@ -105,7 +105,7 @@ Android lancia MainActivity con l'intent del PendingIntent (contiene PAYLOAD_KEY
         └─> TurboModule.initialize()
               [lazy: Activity già viva → currentActivity != null ✅]
               → processIntent(currentActivity.intent)
-                    legge PAYLOAD_KEY → parsa JSON → InitialNotificationHolder.set(map)
+                    legge PAYLOAD_KEY → converte il Bundle → InitialNotificationHolder.set(map)
                     intent.removeExtra(PAYLOAD_KEY)   ← invalida dopo la lettura
               → getInitialNotification(promise)
                     → InitialNotificationHolder.getAndClear() → payload ✅
