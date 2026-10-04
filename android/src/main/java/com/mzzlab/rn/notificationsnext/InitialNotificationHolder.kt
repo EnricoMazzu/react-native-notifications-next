@@ -1,5 +1,6 @@
 package com.mzzlab.rn.notificationsnext
 
+import com.mzzlab.rn.notificationsnext.model.NotificationData
 import java.util.Collections
 import java.util.HashMap
 

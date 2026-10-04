@@ -13,17 +13,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.facebook.common.logging.FLog
 import com.google.firebase.messaging.RemoteMessage
-import com.mzzlab.rn.notificationsnext.NotificationData
+import com.mzzlab.rn.notificationsnext.model.NotificationData
 import com.mzzlab.rn.notificationsnext.NotificationIntentUtils
 import com.mzzlab.rn.notificationsnext.NotificationService
 import com.mzzlab.rn.notificationsnext.NotificationsNextEmitter
-import com.mzzlab.rn.notificationsnext.NotificationsNextModuleHolder
 
 class DefaultNotificationService: NotificationService {
 
   override fun processRemoteMessage(message: RemoteMessage, applicationContext: Context) {
     FLog.d(LOG_TAG, "processRemoteMessage start")
-    val notification = RemoteMessageMapper.map(
+    val notification = NotificationMapper.map(
       message = message,
       fallbackIdentifier = System.currentTimeMillis().toString()
     )
@@ -86,7 +85,7 @@ class DefaultNotificationService: NotificationService {
         .getLaunchIntentForPackage(context.packageName)
         ?.apply {
           flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-          putExtra(NotificationIntentUtils.EXTRA_NOTIFICATION_DATA, notification.toBundle())
+          putExtra(NotificationIntentUtils.EXTRA_NOTIFICATION_DATA, NotificationMapper.mapNotificationToBundle(notification))
         } ?: return
 
       val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)

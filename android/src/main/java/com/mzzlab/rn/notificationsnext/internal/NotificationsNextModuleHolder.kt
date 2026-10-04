@@ -1,5 +1,6 @@
-package com.mzzlab.rn.notificationsnext
+package com.mzzlab.rn.notificationsnext.internal
 
+import com.mzzlab.rn.notificationsnext.NotificationsNextModule
 import java.lang.ref.WeakReference
 
 /**

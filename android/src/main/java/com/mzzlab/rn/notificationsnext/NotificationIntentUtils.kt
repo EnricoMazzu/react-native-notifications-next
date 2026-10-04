@@ -1,6 +1,9 @@
 package com.mzzlab.rn.notificationsnext
 
 import android.content.Intent
+import com.mzzlab.rn.notificationsnext.internal.NotificationMapper
+import com.mzzlab.rn.notificationsnext.model.IntentType
+import com.mzzlab.rn.notificationsnext.model.NotificationData
 
 internal object NotificationIntentUtils {
 
@@ -28,6 +31,6 @@ internal object NotificationIntentUtils {
   fun getNotificationData(intent: Intent): NotificationData? {
     // TODO: Map FCM notification-intent extras into NotificationData, including app data fields.
     val notificationBundle = intent.getBundleExtra(EXTRA_NOTIFICATION_DATA) ?: return null
-    return NotificationData.fromBundle(notificationBundle)
+    return NotificationMapper.fromBundle(notificationBundle)
   }
 }

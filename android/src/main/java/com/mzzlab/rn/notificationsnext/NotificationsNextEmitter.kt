@@ -1,5 +1,8 @@
 package com.mzzlab.rn.notificationsnext
 
+import com.mzzlab.rn.notificationsnext.internal.NotificationsNextModuleHolder
+import com.mzzlab.rn.notificationsnext.model.NotificationData
+
 /**
  * Pure event dispatcher — forwards FCM events to the active TurboModule instance.
  * Lifecycle of the module reference is managed by NotificationsNextModuleHolder.

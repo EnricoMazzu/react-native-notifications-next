@@ -16,6 +16,8 @@ import com.facebook.react.bridge.WritableNativeArray
 import com.facebook.react.bridge.WritableNativeMap
 import com.facebook.react.bridge.WritableMap
 import com.google.firebase.messaging.FirebaseMessaging
+import com.mzzlab.rn.notificationsnext.internal.NotificationsNextModuleHolder
+import com.mzzlab.rn.notificationsnext.model.NotificationData
 
 class NotificationsNextModule(reactContext: ReactApplicationContext) :
   NativeNotificationsNextSpec(reactContext), ActivityEventListener {
@@ -44,7 +46,10 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
     FLog.d(LOG_TAG, "onNewIntent called")
     // App era in background → utente tappa la notifica → onNewIntent
     // TODO: Handle FCM_NOTIFICATION intents and emit onNotificationOpened with their data.
-    if (!NotificationIntentUtils.isDataNotificationIntent(intent)) return
+    if (!NotificationIntentUtils.isDataNotificationIntent(intent)) {
+      FLog.d(LOG_TAG, "Intent is not a valid type: skip")
+      return
+    }
     try {
       val notificationData = NotificationIntentUtils.getNotificationData(intent) ?: return
       onNotificationOpened(notificationData)
