@@ -1,7 +1,6 @@
 package com.mzzlab.rn.notificationsnext
 
 import android.content.Intent
-import android.os.Bundle
 
 internal object NotificationIntentUtils {
 
@@ -22,7 +21,7 @@ internal object NotificationIntentUtils {
     return IntentType.UNKNOWN
   }
 
-  fun isNotificationIntent(intent: Intent?): Boolean {
+  fun isDataNotificationIntent(intent: Intent?): Boolean {
     return getIntentType(intent) == IntentType.DATA
   }
 
