@@ -43,6 +43,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   override fun onNewIntent(intent: Intent) {
     FLog.d(LOG_TAG, "onNewIntent called")
     // App era in background → utente tappa la notifica → onNewIntent
+    // TODO: Handle FCM_NOTIFICATION intents and emit onNotificationOpened with their data.
     if (!NotificationIntentUtils.isNotificationIntent(intent)) return
     try {
       val notificationData = NotificationIntentUtils.getNotificationData(intent) ?: return
@@ -197,6 +198,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   private fun processIntent(intent: Intent?) {
     FLog.d(LOG_TAG, "processIntent called")
     val notificationIntent = intent ?: return
+    // TODO: Handle FCM_NOTIFICATION intents so getInitialNotification supports Firebase cold starts.
     if (!NotificationIntentUtils.isNotificationIntent(notificationIntent)) return
     try {
       val notificationData = NotificationIntentUtils.getNotificationData(notificationIntent) ?: return
