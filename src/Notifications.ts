@@ -5,7 +5,7 @@ import type {
 } from './NativeNotificationsNext';
 
 // ---------------------------------------------------------------------------
-// Tipi pubblici — compatibili con push-notifications-manager.ts in AppHubFE
+// Tipi pubblici — compatibili con push-notifications-manager.ts in AppTarget
 // ---------------------------------------------------------------------------
 
 export type { NotificationPayload, NotificationChannelSpec };
@@ -50,9 +50,7 @@ type EventsAPI = {
 function events(): EventsAPI {
   return {
     registerRemoteNotificationsRegistered(cb) {
-      const sub = NativeNotificationsNext.onRemoteNotificationsRegistered(
-        (cb)
-      );
+      const sub = NativeNotificationsNext.onRemoteNotificationsRegistered(cb);
       return { remove: () => sub.remove() };
     },
 

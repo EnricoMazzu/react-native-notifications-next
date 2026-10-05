@@ -58,8 +58,8 @@ APNs push → iOS mostra notifica nel notification center (OS gestisce display)
   willPresentNotification NON chiamato (app non in foreground)
   nessun callback di ricezione background
   → onNotificationReceivedBackground mai emesso su iOS
-     (richiede content-available:1 con didReceiveRemoteNotification:fetchCompletionHandler:
-      non utilizzato da AppHubFE)
+      (richiede content-available:1 con didReceiveRemoteNotification:fetchCompletionHandler:
+       non utilizzato da AppTarget)
 ```
 
 ### Tap sulla notifica
@@ -111,7 +111,7 @@ Timeline:
       → UNUserNotificationCenter.delegate = self
       → drena NotificationsNextTokenHolder (vuoto in questo scenario)
 
-6. AppHubFE chiama getInitialNotification()
+6. AppTarget chiama getInitialNotification()
       → _initialNotification → payloadFromUserInfo → resolve(payload) ✅
       → _initialNotification = nil  [consumato una sola volta]
 ```

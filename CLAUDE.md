@@ -12,18 +12,18 @@ Il modulo copre esclusivamente le API effettivamente utilizzate dall'app consume
 
 ---
 
-## Progetto consumer di riferimento
+## App consumer di riferimento
 
-Il modulo è progettato per essere usato in `AppHubFE` (app Credit Agricole).
+Il modulo è progettato per essere usato in `AppTarget`.
 
-| Documento | Posizione in AppHubFE |
+| Documento | Posizione in AppTarget |
 |---|---|
 | API utilizzate + comportamento OS | `docs/app/notifications/react-native-notifications-api-usage.md` |
 | Spec TurboModule (copia di riferimento) | `docs/app/notifications/NativeRNNotifications.ts` |
 | Architettura push generale | `docs/app/notifications/Push_Notifications.md` |
 | Refactoring push-notifications-manager | `docs/app/refactoring/push-notifications-manager.md` |
 
-> Il file `push-notifications-manager.ts` in AppHubFE è il **punto di integrazione** — è lui che usa le API di questo modulo. Non richiede modifiche se si mantiene la facade JS compatibile.
+> Il file `push-notifications-manager.ts` in AppTarget è il **punto di integrazione** — è lui che usa le API di questo modulo. Non richiede modifiche se si mantiene la facade JS compatibile.
 
 ---
 
@@ -55,7 +55,7 @@ Il modulo è progettato per essere usato in `AppHubFE` (app Credit Agricole).
 
 ## API da implementare
 
-Derivate dall'analisi di `AppHubFE` — vedere il documento di riferimento per il comportamento OS dettagliato di ciascuna.
+Derivate dall'analisi di `AppTarget` — vedere il documento di riferimento per il comportamento OS dettagliato di ciascuna.
 
 ### Comuni (Android + iOS)
 
@@ -129,8 +129,6 @@ L'app consumer deve creare il canale con ID `rn-push-notification-channel-id-def
 
 I tap sulle notification FCM sono riconosciuti tramite `google.message_id`: `onNewIntent()` emette `onNotificationOpened`, mentre `processIntent()` prepara il dato per `getInitialNotification()` al cold start. In questo percorso Firebase gestisce la visualizzazione della notifica. Gli extras di apertura contengono i campi applicativi `data` come stringhe; title/body della sezione `notification` non vengono inoltrati, quindi vanno duplicati in `data` se necessari nel payload JS.
 
-`processIntent()` rimuove il marker identificativo dopo aver salvato la notifica, sia per gli intent del plugin sia per quelli FCM; le letture successive di `getInitialNotification()` non ripropongono lo stesso dato.
-
 ---
 
 ## Facade JS (da implementare)
@@ -141,4 +139,4 @@ Per rendere il modulo **drop-in** rispetto a `react-native-notifications`, serve
 2. Ricrei il namespace `Notifications.ios.*`
 3. Ri-esporti i tipi `Notification`, `Registered`, `RegistrationError`
 
-Questo strato è puramente JS/TS — `push-notifications-manager.ts` in AppHubFE non richiede modifiche se la facade è compatibile.
+Questo strato è puramente JS/TS — `push-notifications-manager.ts` in AppTarget non richiede modifiche se la facade è compatibile.

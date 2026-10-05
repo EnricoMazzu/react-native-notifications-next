@@ -256,7 +256,7 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
 + (void)didReceiveRemoteNotification:(NSDictionary *)userInfo
                withCompletionHandler:(void (^)(UIBackgroundFetchResult))completionHandler
 {
-    // content-available:1 background fetch — not used by AppHubFE
+    // content-available:1 background fetch — not used by AppTarget
     completionHandler(UIBackgroundFetchResultNoData);
 }
 
