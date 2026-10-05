@@ -41,7 +41,7 @@ function ts() {
 }
 
 function notifSummary(n: NotificationPayload) {
-  return n.title ?? n.body ?? JSON.stringify(n.payload);
+  return JSON.stringify(n.payload);
 }
 
 export default function App() {
@@ -55,45 +55,42 @@ export default function App() {
   }
 
   async function registerForPushNotifications() {
-    if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
-      try {
-        const { status: currentStatus } = await checkNotifications();
-        if (currentStatus !== RESULTS.GRANTED) {
-          const { status: requestedStatus } = await requestNotifications([
-            'alert',
-            'sound',
-          ]);
-          if (requestedStatus === RESULTS.BLOCKED) {
-            addLog('permission-denied', requestedStatus);
-            Alert.alert(
-              'Notification permission blocked',
-              'Enable notifications for this app in system settings to receive push notifications.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Open settings',
-                  onPress: () => {
-                    openSettings('notifications');
-                  },
+    try {
+      const { status: currentStatus } = await checkNotifications();
+      if (currentStatus !== RESULTS.GRANTED) {
+        const { status: requestedStatus } = await requestNotifications([
+          'alert',
+          'sound',
+        ]);
+        if (requestedStatus === RESULTS.BLOCKED) {
+          addLog('permission-denied', requestedStatus);
+          Alert.alert(
+            'Notification permission blocked',
+            'Enable notifications for this app in system settings to receive push notifications.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Open settings',
+                onPress: () => {
+                  openSettings('notifications');
                 },
-              ]
-            );
-            return;
-          }
-          if (requestedStatus !== RESULTS.GRANTED) {
-            addLog('permission-denied', requestedStatus);
-            return;
-          }
+              },
+            ]
+          );
+          return;
         }
-      } catch (error) {
-        addLog(
-          'permission-error',
-          error instanceof Error ? error.message : String(error)
-        );
-        return;
+        if (requestedStatus !== RESULTS.GRANTED) {
+          addLog('permission-denied', requestedStatus);
+          return;
+        }
       }
+    } catch (error) {
+      addLog(
+        'permission-error',
+        error instanceof Error ? error.message : String(error)
+      );
+      return;
     }
-
     Notifications.registerRemoteNotifications();
   }
 
@@ -238,7 +235,7 @@ function LogRow({ entry }: { entry: LogEntry }) {
           <Text style={[styles.logLabel, { color }]}>{entry.label}</Text>
           <Text style={styles.logTime}>{entry.time}</Text>
         </View>
-        <Text style={styles.logBody} numberOfLines={2}>
+        <Text style={styles.logBody} numberOfLines={4}>
           {entry.body}
         </Text>
       </View>

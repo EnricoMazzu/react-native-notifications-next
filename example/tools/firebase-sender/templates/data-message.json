@@ -1,7 +1,7 @@
 {
-  "token": "PASTE_DEVICE_TOKEN_HERE",
+  "token": "c1LFweK5Sw67OdC1pzETMI:APA91bEFihVVrrjbDbaDnzV_i8P7LMn8ufQia2ewNaZ3dBokkQUPmgTf_n5k6kKRatlzz9sNnqIi13RFxsOfnfo6NvdCuoN3xvA1a9QuVBbDPJQM9CmAsf4",
   "data": {
-    "title": "NotificationsNext test",
+    "title": "E allora dillo",
     "body": "Data-only message from the Firebase sender",
     "testId": "sample-test-001"
   },

@@ -30,11 +30,6 @@ try {
     throw new Error('The template must contain a JSON message object.');
   }
 
-  if (message.notification) {
-    throw new Error(
-      'The template must be data-only and cannot include notification.'
-    );
-  }
   if (
     !message.data ||
     Object.values(message.data).some((value) => typeof value !== 'string')
