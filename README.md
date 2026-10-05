@@ -291,20 +291,6 @@ type NotificationPayload = {
 > **Android note:** `sound` is populated when present in the FCM `notification` object or in `data.sound`.
 > `badge` is not a native Android FCM field and will always be `undefined` on Android.
 
----
-
-## Firebase message types (Android)
-
-The module handles **data-only messages** (`notification` field absent in the FCM payload); this is recommended when the app needs full control over notification display. Notification taps for **notification** and **data+notification** messages are also handled: Firebase displays them in background, and the plugin maps the app `data` extras on tap. Firebase's notification title/body are not available to the plugin from the tap intent unless they are duplicated in `data`.
-
-| Message type | App state | Behaviour |
-|---|---|---|
-| Data only | Foreground | `onNotificationReceivedForeground` fires |
-| Data only | Background / Killed | System notification shown; tap fires `onNotificationOpened` / `getInitialNotification()` |
-| Notification / Data+Notification | Foreground | `onNotificationReceivedForeground` fires |
-| Notification / Data+Notification | Background / Killed | Firebase SDK handles display; tap emits `onNotificationOpened` or is returned by `getInitialNotification()` on cold start |
-
----
 
 ## License
 
