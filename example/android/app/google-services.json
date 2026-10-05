@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "181315163923",
+    "project_id": "pushapp-3458a",
+    "storage_bucket": "pushapp-3458a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:181315163923:android:7abcc783f41662f5de6ce6",
+        "android_client_info": {
+          "package_name": "com.mzzlab.pushapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdBTzARNONi26YWczDnftf1LbZ_L4KQEw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
