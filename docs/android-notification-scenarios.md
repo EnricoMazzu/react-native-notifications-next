@@ -7,7 +7,10 @@ Analisi del flusso per ogni stato dell'app al momento della ricezione di un FCM 
 | Componente | Ruolo |
 |---|---|
 | `NotificationsNextFcmService` | Riceve messaggi FCM (`FirebaseMessagingService`) |
-| `DefaultNotificationService` | Decide il path (foreground / background) e dispatcha gli eventi |
+| `NotificationMapper` | Converte `RemoteMessage` in `NotificationData` e `NotificationData` in/da `Bundle` |
+| `DefaultNotificationService` | Decide il path (foreground / background), dispatcha gli eventi e crea la notifica locale |
+| `NotificationIntentUtils` | Classifica gli intent e legge i dati delle notifiche generate dal plugin |
+| `NotificationData` | Modello condiviso nel package `model` |
 | `InitialNotificationHolder` | Singleton: payload della notifica che ha avviato l'app (scritto **solo** da `processIntent`) |
 | `NotificationsNextModuleHolder` | Weak ref al TurboModule attivo |
 | `NotificationsNextEmitter` | Dispatcher → chiama i metodi del modulo |
@@ -61,7 +64,8 @@ FCM data message
 Utente tappa la notifica:
   └─> Activity.onNewIntent(intent con PAYLOAD_KEY)
         └─> NotificationsNextModule.onNewIntent(intent)
-              → emitNotificationOpenedFromBundle(bundle)
+              → NotificationIntentUtils.getNotificationData(intent)
+              → onNotificationOpened(notificationData)
                     └─> emitOnNotificationOpened({ notification: {...} })
                           └─> JS callback ✅
               → InitialNotificationHolder.getAndClear()
@@ -147,3 +151,20 @@ Activity con `PAYLOAD_KEY` nel launch intent. Non essendoci un'Activity preceden
 - `DefaultNotificationService` non ha dipendenze da `InitialNotificationHolder`.
 - `processIntent` rimuove `PAYLOAD_KEY` dall'intent dopo la prima lettura: l'operazione è idempotente rispetto ai bridge restart.
 - `emitBackgroundNotification` viene chiamato solo se `moduleActive = true`: nessuna chiamata a vuoto su istanze null.
+
+## Tap su notification FCM
+
+`NotificationIntentUtils.getIntentType()` distingue `DATA` (extra `Bundle` creato dal plugin) da
+`FCM_NOTIFICATION` (marker `google.message_id`). Per una notification mostrata da Firebase, al tap
+`NotificationIntentUtils.readNotificationFromIntent()` raccoglie gli extras stringa nell'oggetto
+`NotificationData`. `onNewIntent()` emette `onNotificationOpened`; all'avvio a freddo `processIntent()`
+salva il dato in `InitialNotificationHolder`, che viene restituito da `getInitialNotification()`.
+
+Firebase gestisce la visualizzazione in background; il plugin non costruisce una notifica locale per
+questo tipo di messaggio. Firebase rimuove dall'intent i propri campi riservati della notifica, inclusi
+title e body. Per averli nell'evento JS di apertura, il backend deve includere gli stessi valori anche
+nei campi applicativi `data`. I campi `data` stringa vengono invece riportati nel `payload`.
+
+**Consumo cold-start:** dopo aver salvato la notifica nell'holder, `processIntent()` rimuove il marker
+identificativo (`PAYLOAD_KEY` per le notifiche del plugin, `google.message_id` per FCM). L'intent non
+viene quindi interpretato una seconda volta e le letture successive restituiscono `null`.

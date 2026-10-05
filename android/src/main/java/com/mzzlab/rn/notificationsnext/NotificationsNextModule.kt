@@ -55,6 +55,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
     try {
       val notificationData = NotificationIntentUtils.readNotificationFromIntent(intent)!!
       onNotificationOpened(notificationData)
+      NotificationIntentUtils.removeNotificationMarker(intent)
     } catch (ex: Exception) {
       FLog.e(LOG_TAG, "Failed to read notification from intent", ex)
     }
@@ -208,9 +209,9 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
       val notificationData = NotificationIntentUtils.readNotificationFromIntent(notificationIntent) ?: return
       InitialNotificationHolder.set(notificationData)
       // Prevent double-processing if the bridge restarts (dev mode, JS error recovery):
-      // the Activity intent persists across bridge restarts, so without this removal
+      // the Activity intent persists across bridge restarts, so consume its marker
       // initialize() would re-populate the holder with a stale payload on each restart.
-      notificationIntent.removeExtra(NotificationIntentUtils.EXTRA_NOTIFICATION_DATA)
+      NotificationIntentUtils.removeNotificationMarker(notificationIntent)
     } catch (ex: Exception) {
       FLog.e(LOG_TAG, "processIntent exception",ex)
     }

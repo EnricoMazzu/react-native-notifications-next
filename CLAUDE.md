@@ -111,6 +111,26 @@ Per far funzionare il modulo nell'app consumer, vedere la sezione "Setup nativo 
 - **Android `MainApplication.kt`**: `INotificationsFcmApplication` + `getFcmToken()`, `NotificationSupportPackage`, `ReactApplication`
 - **`AndroidManifest.xml`**: dichiarazione del `FirebaseMessagingService`
 
+Per i notification message mostrati direttamente da Firebase, l'app consumer deve inoltre dichiarare i metadata di default dentro `<application>`:
+
+```xml
+<meta-data
+	android:name="com.google.firebase.messaging.default_notification_channel_id"
+	android:value="rn-push-notification-channel-id-default-4-300" />
+<meta-data
+	android:name="com.google.firebase.messaging.default_notification_icon"
+	android:resource="@drawable/ic_notification" />
+<meta-data
+	android:name="com.google.firebase.messaging.default_notification_color"
+	android:resource="@android:color/white" />
+```
+
+L'app consumer deve creare il canale con ID `rn-push-notification-channel-id-default-4-300` e fornire una risorsa icona piccola monocromatica `@drawable/ic_notification`. Le notifiche locali del plugin cercano questa drawable per nome e usano l'icona applicazione come fallback; per il colore cercano la risorsa `color/colorAccent`, se disponibile. La sample app contiene un esempio funzionante.
+
+I tap sulle notification FCM sono riconosciuti tramite `google.message_id`: `onNewIntent()` emette `onNotificationOpened`, mentre `processIntent()` prepara il dato per `getInitialNotification()` al cold start. In questo percorso Firebase gestisce la visualizzazione della notifica. Gli extras di apertura contengono i campi applicativi `data` come stringhe; title/body della sezione `notification` non vengono inoltrati, quindi vanno duplicati in `data` se necessari nel payload JS.
+
+`processIntent()` rimuove il marker identificativo dopo aver salvato la notifica, sia per gli intent del plugin sia per quelli FCM; le letture successive di `getInitialNotification()` non ripropongono lo stesso dato.
+
 ---
 
 ## Facade JS (da implementare)

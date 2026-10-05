@@ -55,9 +55,25 @@ apply plugin: 'com.google.gms.google-services'
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 ```
 
+4. Add Firebase's default notification metadata inside the app's `<application>` element in `AndroidManifest.xml`:
+
+```xml
+<meta-data
+  android:name="com.google.firebase.messaging.default_notification_channel_id"
+  android:value="rn-push-notification-channel-id-default-4-300" />
+<meta-data
+  android:name="com.google.firebase.messaging.default_notification_icon"
+  android:resource="@drawable/ic_notification" />
+<meta-data
+  android:name="com.google.firebase.messaging.default_notification_color"
+  android:resource="@android:color/white" />
+```
+
+Create the channel with ID `rn-push-notification-channel-id-default-4-300` in the app, and provide a small monochrome icon as `@drawable/ic_notification`. Plugin-generated local notifications look up this drawable by name and fall back to the app icon if it is missing. They use the app's `color/colorAccent` resource as notification color when available. The example app's manifest and resources show one working configuration.
+
 > The FCM service (`NotificationsNextFcmService`) is automatically merged from the library's manifest — no need to re-declare it.
 
-> **Current limitation — data-only messages only.** The module only supports FCM **data messages** (payloads without a `notification` field). Notification messages and data+notification messages are not handled correctly when the app is in background or killed — in those states Firebase SDK intercepts them directly and the module's callbacks will not fire. See [Firebase message types](#firebase-message-types-android) for details.
+> **FCM notification messages:** in background, Firebase displays these notifications and the module handles taps from the Firebase intent, including cold-start retrieval. Firebase owns notification presentation in this path. For notification-only messages, title and body are not available in the tap intent; include them in the `data` payload as well if the JS `NotificationPayload` needs those fields. See [Firebase message types](#firebase-message-types-android) for details.
 
 ---
 
@@ -65,7 +81,7 @@ apply plugin: 'com.google.gms.google-services'
 
 ### Android
 
-No changes to `MainApplication.kt` or `MainActivity.kt` are required. The module registers its own `ActivityEventListener` to handle background-tap and cold-start intents automatically.
+No changes to `MainApplication.kt` or `MainActivity.kt` are required. The module registers its own `ActivityEventListener` to handle taps on plugin-created notifications and Firebase-displayed notification messages. Firebase remains responsible for displaying its own notifications.
 
 ---
 
@@ -200,7 +216,7 @@ if (notification) {
 }
 ```
 
-The value is consumed on the first read and subsequent calls return `null`.
+The initial notification is consumed on the first read. Android removes the identifying extra from the Activity intent after a successful read, so subsequent calls return `null`.
 
 ### Check registration state
 
@@ -279,14 +295,14 @@ type NotificationPayload = {
 
 ## Firebase message types (Android)
 
-The module works correctly with **data-only messages** (`notification` field absent in the FCM payload). This is the recommended approach for full control over notification display across all app states.
+The module handles **data-only messages** (`notification` field absent in the FCM payload); this is recommended when the app needs full control over notification display. Notification taps for **notification** and **data+notification** messages are also handled: Firebase displays them in background, and the plugin maps the app `data` extras on tap. Firebase's notification title/body are not available to the plugin from the tap intent unless they are duplicated in `data`.
 
 | Message type | App state | Behaviour |
 |---|---|---|
 | Data only | Foreground | `onNotificationReceivedForeground` fires |
 | Data only | Background / Killed | System notification shown; tap fires `onNotificationOpened` / `getInitialNotification()` |
 | Notification / Data+Notification | Foreground | `onNotificationReceivedForeground` fires |
-| Notification / Data+Notification | Background / Killed | Firebase SDK handles display directly — `onNotificationOpened` and `getInitialNotification()` will not work |
+| Notification / Data+Notification | Background / Killed | Firebase SDK handles display; tap emits `onNotificationOpened` or is returned by `getInitialNotification()` on cold start |
 
 ---
 

@@ -46,6 +46,14 @@ internal object NotificationIntentUtils {
 
   }
 
+  fun removeNotificationMarker(intent: Intent) {
+    when (getIntentType(intent)) {
+      IntentType.DATA -> intent.removeExtra(EXTRA_NOTIFICATION_DATA)
+      IntentType.FCM_NOTIFICATION -> intent.removeExtra(EXTRA_FCM_MESSAGE_ID)
+      IntentType.UNKNOWN -> Unit
+    }
+  }
+
   private fun getFcmNotificationData(intent: Intent): NotificationData? {
     val bundle = intent.extras ?: return null
     val keyset = bundle.keySet().orEmpty()

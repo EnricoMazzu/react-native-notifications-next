@@ -34,8 +34,8 @@ Al tap → `onCreate` → `processIntent()` legge `PAYLOAD_KEY` →
 
 ### Foreground
 `onMessageReceived` viene chiamato. `message.notification.title` / `.body` presenti,
-`customPayload` è vuoto (`message.data` è empty).
-`onNotificationReceivedForeground` fires, ma **`notification.payload` sarà un oggetto vuoto**.
+`customPayload` contiene i dati di `message.data` e, se presente, `sound`.
+`onNotificationReceivedForeground` fires; senza dati applicativi il payload è vuoto, salvo l'eventuale `sound`.
 Funziona parzialmente.
 
 > **Nota:** il rilevamento foreground/background usava in precedenza `NotificationsNextEmitter.isModuleActive()`
@@ -46,10 +46,12 @@ Funziona parzialmente.
 Il Firebase SDK intercetta il messaggio **prima** che `onMessageReceived` venga invocato.
 Mostra la notifica di sistema direttamente, senza passare per il servizio.
 
-- Al tap l'app si apre con il launcher intent standard, **senza** l'extra `PAYLOAD_KEY`.
-- `processIntent()` non trova nulla → `InitialNotificationHolder` resta null.
-- `getInitialNotification()` restituisce `null`. **ROTTO.**
-- `onNotificationOpened` non viene mai emesso. **ROTTO.**
+- Al tap apre l'app con un intent che non contiene il `Bundle` `PAYLOAD_KEY` creato dal plugin.
+- `NotificationIntentUtils.getIntentType()` riconosce il marker `google.message_id` come `FCM_NOTIFICATION`.
+- `NotificationIntentUtils.readNotificationFromIntent()` ricostruisce `NotificationData` dagli extras stringa dell'intent.
+- Background con Activity attiva: `onNewIntent()` emette `onNotificationOpened`.
+- Cold start: `processIntent()` salva la notifica in `InitialNotificationHolder`; `getInitialNotification()` la restituisce.
+- Firebase rimuove title/body riservati dagli extras: per includerli in `NotificationData`, duplicarli in `data`.
 
 ---
 
@@ -65,11 +67,9 @@ e mostra la notifica autonomamente.
 
 Al tap Firebase inserisce nell'intent i campi `data` come extra **individuali**
 (es. `intent.getStringExtra("android_channel_id")`), non nel `Bundle` sotto `PAYLOAD_KEY` creato dal modulo.
-`processIntent()` cerca `intent.getBundleExtra("com.mzzlab.rn.notificationsnext")` →
-non trova niente.
+La classificazione produce `FCM_NOTIFICATION`; `NotificationIntentUtils` raccoglie gli extras stringa nei campi `payload` e il tap viene consegnato via `onNotificationOpened` o `getInitialNotification()` secondo lo stato dell'app.
 
-- `getInitialNotification()` = `null`. **ROTTO.**
-- `onNotificationOpened` non fires. **ROTTO.**
+I campi `data` sono recuperabili dal tap. Title e body provenienti dal blocco `notification` non sono inclusi negli extras Firebase riservati: duplicarli in `data` se servono nel callback JS.
 
 ---
 
@@ -80,9 +80,9 @@ non trova niente.
 | Data only          | Foreground         | ✓                                |
 | Data only          | Background/Killed  | ✓                                |
 | Notification only  | Foreground         | ✓ (payload vuoto)                |
-| Notification only  | Background/Killed  | ✗ tap non tracciato              |
+| Notification only  | Background/Killed  | ✓ tap tracciato; title/body solo se duplicati in data |
 | Data + Notification| Foreground         | ✓                                |
-| Data + Notification| Background/Killed  | ✗ tap non tracciato              |
+| Data + Notification| Background/Killed  | ✓ tap tracciato; data recuperato |
 
 ---
 
@@ -92,16 +92,16 @@ non trova niente.
 il che implica che il backend manda campi custom nel campo `data`.
 
 - Se il backend manda **data puri** → il modulo funziona già completamente.
-- Se il backend manda **data + notification** → il path background/killed è rotto:
-  al tap l'app si apre ma `getInitialNotification()` restituisce null e
-  `onNotificationOpened` non viene mai emesso.
+- Se il backend manda **data + notification** → Firebase mostra la notifica in background e il plugin
+  ricostruisce il payload data al tap, emettendo `onNotificationOpened` o restituendolo da
+  `getInitialNotification()` al cold start.
 
-### Fix necessario per data + notification
+### Vincoli dei campi notification
 
-Per supportare correttamente i messaggi data+notification in background/killed,
-`processIntent()` deve leggere anche i singoli extra Firebase dall'intent
-(non solo `PAYLOAD_KEY`), ricostruendo il payload dai campi individuali
-che Firebase inserisce automaticamente.
+Firebase non conserva nell'intent di apertura i propri campi riservati `gcm.n.*`, che includono title
+e body della notifica. Se il consumer deve leggere questi valori tramite il plugin, il backend deve
+duplicarli nei campi applicativi `data`. La visualizzazione della notification in background resta
+gestita da Firebase.
 
 Alternativamente, richiedere al backend di mandare esclusivamente **data messages**
 (campo `notification` assente nel payload FCM), che garantisce il pieno controllo
