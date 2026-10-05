@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.os.bundleOf
 import com.facebook.common.logging.FLog
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Arguments
@@ -17,7 +18,9 @@ import com.facebook.react.bridge.WritableNativeMap
 import com.facebook.react.bridge.WritableMap
 import com.google.firebase.messaging.FirebaseMessaging
 import com.mzzlab.rn.notificationsnext.internal.NotificationsNextModuleHolder
+import com.mzzlab.rn.notificationsnext.model.IntentType
 import com.mzzlab.rn.notificationsnext.model.NotificationData
+import java.util.Collections
 
 class NotificationsNextModule(reactContext: ReactApplicationContext) :
   NativeNotificationsNextSpec(reactContext), ActivityEventListener {
@@ -45,20 +48,18 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   override fun onNewIntent(intent: Intent) {
     FLog.d(LOG_TAG, "onNewIntent called")
     // App era in background → utente tappa la notifica → onNewIntent
-    // TODO: Handle FCM_NOTIFICATION intents and emit onNotificationOpened with their data.
-    if (!NotificationIntentUtils.isDataNotificationIntent(intent)) {
-      FLog.d(LOG_TAG, "Intent is not a valid type: skip")
+    val detectedType = NotificationIntentUtils.getIntentType(intent)
+    if(detectedType == IntentType.UNKNOWN){
       return
     }
     try {
-      val notificationData = NotificationIntentUtils.getNotificationData(intent) ?: return
+      val notificationData = NotificationIntentUtils.readNotificationFromIntent(intent)!!
       onNotificationOpened(notificationData)
     } catch (ex: Exception) {
       FLog.e(LOG_TAG, "Failed to read notification from intent", ex)
     }
-    // Azzerare il holder evita che getInitialNotification() restituisca questo payload
-    InitialNotificationHolder.getAndClear()
   }
+
 
   override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
     // Non usato
@@ -203,10 +204,8 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
   private fun processIntent(intent: Intent?) {
     FLog.d(LOG_TAG, "processIntent called")
     val notificationIntent = intent ?: return
-    // TODO: Handle FCM_NOTIFICATION intents so getInitialNotification supports Firebase cold starts.
-    if (!NotificationIntentUtils.isDataNotificationIntent(notificationIntent)) return
     try {
-      val notificationData = NotificationIntentUtils.getNotificationData(notificationIntent) ?: return
+      val notificationData = NotificationIntentUtils.readNotificationFromIntent(notificationIntent) ?: return
       InitialNotificationHolder.set(notificationData)
       // Prevent double-processing if the bridge restarts (dev mode, JS error recovery):
       // the Activity intent persists across bridge restarts, so without this removal

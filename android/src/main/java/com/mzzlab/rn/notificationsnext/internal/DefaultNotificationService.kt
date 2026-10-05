@@ -1,7 +1,7 @@
 package com.mzzlab.rn.notificationsnext.internal
 
 
-import android.R
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -13,10 +13,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.facebook.common.logging.FLog
 import com.google.firebase.messaging.RemoteMessage
-import com.mzzlab.rn.notificationsnext.model.NotificationData
 import com.mzzlab.rn.notificationsnext.NotificationIntentUtils
 import com.mzzlab.rn.notificationsnext.NotificationService
 import com.mzzlab.rn.notificationsnext.NotificationsNextEmitter
+import com.mzzlab.rn.notificationsnext.model.NotificationData
 
 class DefaultNotificationService: NotificationService {
 
@@ -68,7 +68,7 @@ class DefaultNotificationService: NotificationService {
     const val DEFAULT_CHANNEL_ID = "notificationsnext_default"
 
     /**
-     * Crea e posta una notifica locale con un PendingIntent che trasporta il payload JSON.
+     * Crea e posta una notifica locale con un PendingIntent che trasporta i dati in un Bundle.
      * Usato dal FcmService nel path background.
      * L'icona piccola usa `android.R.drawable.ic_dialog_info` come placeholder —
      * il consumer app dovrebbe estendere il servizio per usare la propria risorsa.
@@ -93,22 +93,49 @@ class DefaultNotificationService: NotificationService {
       else
         PendingIntent.FLAG_UPDATE_CURRENT
 
-      val pi = PendingIntent.getActivity(
+      val pendingIntent = PendingIntent.getActivity(
         context,
         notification.identifier.hashCode(),
         launchIntent,
         flags
       )
 
-      val platformNotification = NotificationCompat.Builder(context, channelId)
+      val builder = NotificationCompat.Builder(context, channelId)
         .setContentTitle(notification.title)
         .setContentText(notification.body)
-        .setSmallIcon(R.drawable.ic_dialog_info)
-        .setContentIntent(pi)
+        //.setSmallIcon(R.drawable.ic_dialog_info)
+        .setContentIntent(pendingIntent)
         .setAutoCancel(true)
-        .build()
-
+      setUpIcon(builder, context)
+      val platformNotification = builder.build()
       notificationManager.notify(notification.identifier.hashCode(), platformNotification)
+    }
+
+
+    private fun setUpIcon(notification: NotificationCompat.Builder, context: Context) {
+      val iconResId: Int = getAppResourceId("ic_notification", "drawable", context)
+      if (iconResId != 0) {
+        notification.setSmallIcon(iconResId)
+      } else {
+        notification.setSmallIcon(context.applicationInfo.icon)
+      }
+      setUpIconColor(notification, context)
+    }
+
+    private fun setUpIconColor(notification: NotificationCompat.Builder, context: Context) {
+      val colorResID: Int = getAppResourceId("colorAccent", "color", context)
+      if (colorResID != 0) {
+        val color: Int = context.resources.getColor(colorResID)
+        notification.setColor(color)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          notification.setColorized(true)
+        }
+        notification.setStyle(NotificationCompat.DecoratedCustomViewStyle())
+      }
+    }
+
+    private fun getAppResourceId(resName: String?, resType: String?, context: Context): Int {
+      return context.resources.getIdentifier(resName, resType, context.packageName)
     }
 
     private fun createChannelIfMissing(
