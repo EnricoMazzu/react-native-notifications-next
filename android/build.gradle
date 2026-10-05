@@ -36,7 +36,7 @@ if (project.extensions.findByName("kotlin") == null) {
 apply plugin: "com.facebook.react"
 
 android {
-  namespace "com.notificationsnext"
+  namespace "com.mzzlab.rn.notificationsnext"
 
   compileSdkVersion getExtOrDefault("compileSdkVersion")
 
@@ -52,4 +52,7 @@ android {
 
 dependencies {
   implementation "com.facebook.react:react-android"
+  implementation "com.google.firebase:firebase-messaging:24.0.0"
+  implementation "androidx.core:core-ktx:1.13.1"
+  implementation "androidx.lifecycle:lifecycle-process:2.8.7"
 }

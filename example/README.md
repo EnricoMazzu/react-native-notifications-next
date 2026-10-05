@@ -4,6 +4,12 @@ This is a new [**React Native**](https://reactnative.dev) project, bootstrapped 
 
 > **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
 
+## Android Firebase setup
+
+The example uses Firebase Cloud Messaging. Register an Android app in Firebase with the package name `notificationsnext.example`, download its `google-services.json`, and place the file at `example/android/app/google-services.json` from the repository root. The file is local and ignored by Git.
+
+The Google Services Gradle plugin is already configured for the example. Rebuild the Android app after adding the Firebase configuration file.
+
 ## Step 1: Start Metro
 
 First, you will need to run **Metro**, the JavaScript build tool for React Native.

@@ -32,6 +32,7 @@ project.xcworkspace
 
 # Android/IJ
 #
+example/android/app/google-services.json
 .classpath
 .cxx
 .gradle
@@ -84,3 +85,4 @@ android/generated
 
 # React Native Nitro Modules
 nitrogen/
+example/tools/firebase-sender/pushapp-3458a-firebase.json
