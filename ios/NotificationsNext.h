@@ -48,7 +48,7 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  * Forward from AppDelegate.application:didReceiveRemoteNotification:fetchCompletionHandler:
  * Used for background remote notifications (content-available:1).
- * AppHubFE does not use this path — call completionHandler(UIBackgroundFetchResultNoData).
+ * AppTarget does not use this path — call completionHandler(UIBackgroundFetchResultNoData).
  */
 + (void)didReceiveRemoteNotification:(NSDictionary *)userInfo
                withCompletionHandler:(void (^)(UIBackgroundFetchResult))completionHandler;

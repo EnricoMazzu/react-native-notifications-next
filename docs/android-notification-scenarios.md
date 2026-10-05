@@ -34,7 +34,7 @@ FCM data message
                 else              → drop silenzioso (nessuna local notification) ✅
 ```
 
-**Race di startup**: se FCM arriva prima che JS abbia chiamato qualsiasi metodo, `moduleActive = false`. La notifica viene droppata silenziosamente: l'app è visibile sullo schermo, postare un heads-up banner nel drawer sarebbe sbagliato. In pratica non accade perché AppHubFE chiama `getInitialNotification()` allo startup, inizializzando il modulo.
+**Race di startup**: se FCM arriva prima che JS abbia chiamato qualsiasi metodo, `moduleActive = false`. La notifica viene droppata silenziosamente: l'app è visibile sullo schermo, postare un heads-up banner nel drawer sarebbe sbagliato. In pratica non accade perché AppTarget chiama `getInitialNotification()` allo startup, inizializzando il modulo.
 
 ---
 
@@ -55,7 +55,7 @@ FCM data message
               (scritto solo da processIntent, non qui)
         → emitBackgroundNotification(...)
               → emitOnNotificationReceivedBackground({ notification: {...} })
-              → JS (AppHubFE: no-op) ✅
+              → JS (AppTarget: no-op) ✅
 ```
 
 ### Tap sulla notifica
@@ -105,7 +105,7 @@ processo FcmService termina
 ```
 Android lancia MainActivity con l'intent del PendingIntent (contiene PAYLOAD_KEY)
   → bridge starts, JS carica
-  → AppHubFE chiama getInitialNotification()
+      → AppTarget chiama getInitialNotification()
         └─> TurboModule.initialize()
               [lazy: Activity già viva → currentActivity != null ✅]
               → processIntent(currentActivity.intent)
