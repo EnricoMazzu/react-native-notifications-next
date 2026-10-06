@@ -40,20 +40,53 @@ Il modulo è progettato per essere usato in `AppTarget`.
 
 ## File chiave
 
+### JS / TypeScript
+
 | File | Responsabilità |
 |---|---|
 | `src/NativeNotificationsNext.ts` | **Spec Codegen** — contratto ufficiale del modulo; non modificare senza aggiornare i nativi |
-| `src/index.tsx` | Entry point JS — ri-esporta il modulo nativo e i tipi pubblici |
-| `android/src/main/java/com/mzzlab/rn/notificationsnext/NotificationsNextModule.kt` | Implementazione Android (`com.mzzlab.rn.notificationsnext`) — estende la classe base generata da Codegen |
-| `ios/NotificationsNext.mm` | Implementazione iOS — implementa il protocollo generato da Codegen |
-| `ios/NotificationsNext.h` | Header iOS |
-| `android/build.gradle` | Config Android — namespace `com.mzzlab.rn.notificationsnext` |
+| `src/Notifications.ts` | **Facade JS pubblica** — drop-in rispetto a `react-native-notifications`; espone `Notifications.events()`, `Notifications.ios.*`, tipi pubblici |
+| `src/index.tsx` | Entry point — re-esporta `Notifications`, tipi pubblici e il modulo nativo raw |
+
+### iOS
+
+| File | Responsabilità |
+|---|---|
+| `ios/NotificationsNext.mm` | Implementazione ObjC++ — eredita da `NativeNotificationsNextSpecBase`, implementa `UNUserNotificationCenterDelegate` |
+| `ios/NotificationsNext.h` | Header pubblico — interfaccia TurboModule + hook statici per `AppDelegate` |
+| `ios/NotificationsNextTokenHolder.h/.m` | Singleton — bufferizza token APNs / errore ricevuti prima dell'init del modulo, drenati in `initialize` |
+
+### Android
+
+| File | Responsabilità |
+|---|---|
+| `android/src/main/java/com/mzzlab/rn/notificationsnext/NotificationsNextModule.kt` | TurboModule principale — estende `NativeNotificationsNextSpec`, gestisce `onNewIntent` e `processIntent` |
+| `android/.../NotificationsNextEmitter.kt` | Dispatcher eventi verso il TurboModule |
+| `android/.../NotificationsNextFcmService.kt` | `FirebaseMessagingService` — riceve token e messaggi FCM |
+| `android/.../NotificationsNextPackage.kt` | `BaseReactPackage` — registra il modulo nell'app consumer |
+| `android/.../NotificationIntentUtils.kt` | Classifica intent in entrata (`FCM_NOTIFICATION` vs `DATA`) tramite `google.message_id` |
+| `android/.../InitialNotificationHolder.kt` | Singleton — conserva la notifica di cold-start per `getInitialNotification()` |
+| `android/.../internal/DefaultNotificationService.kt` | Logica foreground/background — usa `ProcessLifecycleOwner`; posta notifica locale in background; legge `ic_notification` e `colorAccent` |
+| `android/.../internal/NotificationMapper.kt` | Converte `RemoteMessage` ↔ `NotificationData` ↔ `Bundle` |
+
+### Config
+
+| File | Responsabilità |
+|---|---|
+| `android/build.gradle` | Config Android — namespace `com.mzzlab.rn.notificationsnext`, Kotlin 2.0.21, minSdk 24, compileSdk 36 |
 | `NotificationsNext.podspec` | Config iOS CocoaPods |
 | `package.json` → `codegenConfig` | Configura Codegen: nome spec `NotificationsNextSpec`, sorgente `src/` |
 
+### Documentazione interna
+
+| File | Contenuto |
+|---|---|
+| `docs/android-notification-scenarios.md` | Flow dettagliato foreground / background / killed su Android; invarianti; tap FCM notification |
+| `docs/ios-notification-scenarios.md` | Flow foreground / background / killed su iOS; race early delegate; drain `NotificationsNextTokenHolder` |
+
 ---
 
-## API da implementare
+## API implementate
 
 Derivate dall'analisi di `AppTarget` — vedere il documento di riferimento per il comportamento OS dettagliato di ciascuna.
 
@@ -107,8 +140,8 @@ Derivate dall'analisi di `AppTarget` — vedere il documento di riferimento per 
 
 Per far funzionare il modulo nell'app consumer, vedere la sezione "Setup nativo richiesto dall'app" in `react-native-notifications-api-usage.md`. I hook richiesti sono:
 
-- **iOS `AppDelegate.swift`**: `startMonitorNotifications()`, `didRegisterForRemoteNotificationsWithDeviceToken`, `didFailToRegisterForRemoteNotificationsWithError`, `didReceiveRemoteNotification:fetchCompletionHandler`
-- **Android `MainApplication.kt`**: `INotificationsFcmApplication` + `getFcmToken()`, `NotificationSupportPackage`, `ReactApplication`
+- **iOS `AppDelegate.swift`**: `NotificationsNext.startMonitorNotifications()` (prima di `startReactNative`), `didRegisterForRemoteNotificationsWithDeviceToken`, `didFailToRegisterForRemoteNotificationsWithError`
+- **Android `MainApplication.kt`**: `INotificationsFcmApplication` + `getFcmToken()`, `NotificationsNextPackage`, `ReactApplication`
 - **`AndroidManifest.xml`**: dichiarazione del `FirebaseMessagingService`
 
 Per i notification message mostrati direttamente da Firebase, l'app consumer deve inoltre dichiarare i metadata di default dentro `<application>`:
@@ -131,12 +164,14 @@ I tap sulle notification FCM sono riconosciuti tramite `google.message_id`: `onN
 
 ---
 
-## Facade JS (da implementare)
+## Facade JS
 
-Per rendere il modulo **drop-in** rispetto a `react-native-notifications`, serve una facade TS che:
+Implementata in `src/Notifications.ts`, espone il singleton `Notifications` come drop-in rispetto a `react-native-notifications`:
 
-1. Esponga `Notifications.events().register*(cb) → EventSubscription` wrappando il nuovo EventEmitter
-2. Ricrei il namespace `Notifications.ios.*`
-3. Ri-esporti i tipi `Notification`, `Registered`, `RegistrationError`
+- **`Notifications.events()`** → `EventsAPI` con `registerRemoteNotificationsRegistered`, `registerRemoteNotificationsRegistrationFailed`, `registerNotificationReceivedForeground`, `registerNotificationReceivedBackground`, `registerNotificationOpened` — tutti wrappano l'EventEmitter Codegen e ritornano `{ remove() }`.
+- **`Notifications.ios.abandonPermissions()`**
+- Tutti i metodi della spec esposti direttamente (`registerRemoteNotifications`, `getInitialNotification`, `isRegisteredForRemoteNotifications`, metodi canali Android).
 
-Questo strato è puramente JS/TS — `push-notifications-manager.ts` in AppTarget non richiede modifiche se la facade è compatibile.
+Tipi pubblici re-esportati: `Registered`, `RegistrationError`, `EventSubscription`, `NotificationPayload`, `NotificationChannelSpec`.
+
+`push-notifications-manager.ts` in AppTarget non richiede modifiche grazie alla compatibilità della facade.

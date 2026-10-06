@@ -2,6 +2,8 @@
 
 Analisi del flusso per ogni stato dell'app al momento della ricezione di una notifica APNs.
 
+---
+
 ## Architettura coinvolta
 
 | Componente | Ruolo |
@@ -150,3 +152,20 @@ In pratica il bridge richiede centinaia di ms per inizializzarsi; iOS consegna i
 - `NotificationsNextTokenHolder` è scritto esclusivamente dagli hook AppDelegate (`didRegisterForRemoteNotificationsWithDeviceToken`, `didFailToRegisterForRemoteNotificationsWithError`) quando `sharedInstance == nil`. Mai scritto altrove.
 - Entrambi i holder vengono drenati in `initialize()` appena il modulo è pronto: token/errore e notifica cold-start sono sempre consegnati a JS.
 - `getInitialNotification` consuma `_initialNotification` una sola volta; chiamate successive ritornano `nil`.
+
+---
+
+## Mappatura `payloadFromUserInfo`
+
+`payloadFromUserInfo` è usata in tutti gli scenari (foreground, tap background, cold start) per costruire il `NotificationPayload` consegnato a JS.
+
+| Campo `NotificationPayload` | Sorgente in `userInfo` APNs |
+|---|---|
+| `identifier` | `request.identifier` |
+| `title` | `aps.alert.title` (o stringa `aps.alert`) |
+| `body` | `aps.alert.body` |
+| `sound` | `aps.sound` |
+| `badge` | `aps.badge` |
+| `payload` | tutti i campi `userInfo` esclusi `aps` |
+
+I campi custom del payload APNs (chiavi top-level fuori da `aps`) finiscono direttamente in `payload`. Non è necessario duplicare title/body in un campo separato, a differenza di Android FCM in background/killed.
