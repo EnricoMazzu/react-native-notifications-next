@@ -1,6 +1,6 @@
 {
   "name": "react-native-notifications-next",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "New react native library for push notification on FCM and APNS",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",
