@@ -45,7 +45,7 @@ class DefaultNotificationDrawer: NotificationDrawer {
     }
 
     private fun setUpIcon(notification: NotificationCompat.Builder, context: Context) {
-        val iconResId: Int = getAppResourceId("ic_notification", "drawable", context)
+        val iconResId: Int = getAppResourceId("notification_icon", "drawable", context)
         FLog.i(LOG_TAG, "setUpIcon")
         if (iconResId != 0) {
             notification.setSmallIcon(iconResId)
