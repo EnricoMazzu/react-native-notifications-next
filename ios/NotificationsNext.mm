@@ -188,6 +188,19 @@ static NotificationsNextEarlyDelegate *_earlyDelegate = nil;
     // Android only — no-op on iOS
 }
 
+- (void)deleteToken:(BOOL)refresh resolve:(nonnull RCTPromiseResolveBlock)resolve reject:(nonnull RCTPromiseRejectBlock)reject {
+  NSDictionary *userInfo = @{
+      NSLocalizedDescriptionKey: @"Not implemented",
+      NSLocalizedFailureReasonErrorKey: @"Not Implemented",
+  };
+
+  NSError *error = [NSError errorWithDomain:@"com.mzzlab.rn.notificationsnext"
+                                       code:100
+                                   userInfo:userInfo];
+  reject(@"NOT_IMPLEMENTED", @"Method not implemented", error);
+}
+
+
 // ── UNUserNotificationCenterDelegate ──────────────────────────────────────
 
 // App in foreground — notification arrives

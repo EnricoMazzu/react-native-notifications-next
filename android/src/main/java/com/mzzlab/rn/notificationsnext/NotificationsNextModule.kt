@@ -70,18 +70,27 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
 
   override fun registerRemoteNotifications() {
     FLog.d(LOG_TAG, "registerRemoteNotifications called")
+    registerTokenInternal()
+  }
+
+  private fun registerTokenInternal(emitEvents: Boolean = true) {
     FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
       if (task.isSuccessful) {
         val token = task.result ?: return@addOnCompleteListener
         FLog.d(LOG_TAG, "registerRemoteNotifications called $token")
-        onTokenReceived(token)
+        if (emitEvents) {
+          onTokenReceived(token)
+        }
       } else {
         val ex = task.exception
-        onTokenRegistrationFailed(
-          code = -1,
-          domain = "FirebaseMessaging",
-          localizedDescription = ex?.localizedMessage ?: "Unknown error"
-        )
+        FLog.e(LOG_TAG, "registerTokenInternal fail: {}", ex?.message)
+        if (emitEvents) {
+          onTokenRegistrationFailed(
+            code = -1,
+            domain = "FirebaseMessaging",
+            localizedDescription = ex?.localizedMessage ?: "Unknown error"
+          )
+        }
       }
     }
   }
@@ -149,6 +158,21 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val nm = reactApplicationContext.getSystemService(NotificationManager::class.java)
     nm?.deleteNotificationChannel(channelId)
+  }
+
+  override fun deleteToken(refresh: Boolean, promise: Promise) {
+    FLog.d(LOG_TAG, "deleteToken called")
+    FirebaseMessaging.getInstance().deleteToken().addOnCompleteListener { del ->
+      if(!del.isSuccessful){
+        FLog.e(LOG_TAG, "deleteToken fail on firebase: ${del.exception?.message}")
+        promise.reject(ERROR_DELETE_CODE, ERROR_DELETE_CODE_DESCRIPTION)
+      } else {
+        promise.resolve(null)
+        if(refresh){
+          registerTokenInternal(false)
+        }
+      }
+    }
   }
 
   // ── iOS-only stub ──────────────────────────────────────────────────────────
@@ -240,5 +264,7 @@ class NotificationsNextModule(reactContext: ReactApplicationContext) :
 
     const val NAME = NativeNotificationsNextSpec.NAME
 
+    const val ERROR_DELETE_CODE = "DELETE_TOKEN_FAILED"
+    const val ERROR_DELETE_CODE_DESCRIPTION = "Delete token failed"
   }
 }

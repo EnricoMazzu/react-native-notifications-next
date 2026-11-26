@@ -14,19 +14,6 @@ The module covers exclusively the APIs actually used by the consumer app (`FE`) 
 
 ---
 
-## Reference consumer app
-
-The module is designed to be used in `AppTarget`.
-
-| Document | Location in AppTarget |
-|---|---|
-| APIs used + OS behaviour | `docs/app/notifications/react-native-notifications-api-usage.md` |
-| TurboModule spec (reference copy) | `docs/app/notifications/NativeRNNotifications.ts` |
-| General push architecture | `docs/app/notifications/Push_Notifications.md` |
-| push-notifications-manager refactoring | `docs/app/refactoring/push-notifications-manager.md` |
-
-> `push-notifications-manager.ts` in AppTarget is the **integration point** — it consumes the APIs of this module. No changes are required if the JS facade remains compatible.
-
 ---
 
 ## Stack
@@ -175,5 +162,3 @@ Implemented in `src/Notifications.ts`, exposes the `Notifications` singleton as 
 - All spec methods exposed directly (`registerRemoteNotifications`, `getInitialNotification`, `isRegisteredForRemoteNotifications`, Android channel methods).
 
 Re-exported public types: `Registered`, `RegistrationError`, `EventSubscription`, `NotificationPayload`, `NotificationChannelSpec`.
-
-`push-notifications-manager.ts` in AppTarget requires no changes thanks to facade compatibility.

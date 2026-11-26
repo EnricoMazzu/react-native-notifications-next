@@ -27,6 +27,7 @@ type LogEntry = { time: string; label: string; body: string };
 
 const LABEL_COLORS: Record<string, string> = {
   'token': '#34C759',
+  'token-deleted': '#FF3B30',
   'reg-failed': '#FF3B30',
   'foreground': '#007AFF',
   'opened': '#AF52DE',
@@ -94,6 +95,22 @@ export default function App() {
     Notifications.registerRemoteNotifications();
   }
 
+  async function deleteToken() {
+    if (Platform.OS === 'ios') {
+      Notifications.ios.abandonPermissions();
+      setToken(null);
+      addLog('token-deleted', 'APNs token invalidated');
+    } else {
+      try {
+        await Notifications.android.deleteToken(true);
+        setToken(null);
+        addLog('token-deleted', 'FCM token deleted');
+      } catch {
+        addLog('token-delete-failed', 'Failed to delete FCM token');
+      }
+    }
+  }
+
   useEffect(() => {
     const subs: EventSubscription[] = [];
 
@@ -153,15 +170,10 @@ export default function App() {
           </View>
 
           {/* Register button */}
-          <TouchableOpacity
-            style={styles.button}
-            onPress={registerForPushNotifications}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.buttonText}>
-              Register for push notifications
-            </Text>
-          </TouchableOpacity>
+          <RegisterTokenButton onPress={registerForPushNotifications} />
+
+          {/* Delete token button */}
+          <UnregisterButton onPress={deleteToken} />
 
           {/* Info cards */}
           <View style={styles.cards}>
@@ -176,25 +188,7 @@ export default function App() {
           </View>
 
           {/* Log */}
-          <View style={styles.logHeader}>
-            <Text style={styles.sectionTitle}>Event log</Text>
-            {log.length > 0 && (
-              <TouchableOpacity onPress={() => setLog([])}>
-                <Text style={styles.clearBtn}>Clear</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-
-          <ScrollView
-            style={styles.log}
-            contentContainerStyle={styles.logContent}
-          >
-            {log.length === 0 ? (
-              <Text style={styles.empty}>No events yet</Text>
-            ) : (
-              log.map((e, i) => <LogRow key={i} entry={e} />)
-            )}
-          </ScrollView>
+          <LogView log={log} onClear={() => setLog([])} />
         </View>
       </SafeAreaView>
     </SafeAreaProvider>
@@ -243,6 +237,53 @@ function LogRow({ entry }: { entry: LogEntry }) {
   );
 }
 
+function RegisterTokenButton({ onPress }: { onPress: () => void }) {
+  return (
+    <TouchableOpacity
+      style={styles.button}
+      onPress={onPress}
+      activeOpacity={0.8}
+    >
+      <Text style={styles.buttonText}>Register for push notifications</Text>
+    </TouchableOpacity>
+  );
+}
+
+function UnregisterButton({ onPress }: { onPress: () => void }) {
+  return (
+    <TouchableOpacity
+      style={[styles.button, styles.buttonDelete]}
+      onPress={onPress}
+      activeOpacity={0.8}
+    >
+      <Text style={styles.buttonText}>Delete token</Text>
+    </TouchableOpacity>
+  );
+}
+
+function LogView({ log, onClear }: { log: LogEntry[]; onClear: () => void }) {
+  return (
+    <>
+      <View style={styles.logHeader}>
+        <Text style={styles.sectionTitle}>Event log</Text>
+        {log.length > 0 && (
+          <TouchableOpacity onPress={onClear}>
+            <Text style={styles.clearBtn}>Clear</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      <ScrollView style={styles.log} contentContainerStyle={styles.logContent}>
+        {log.length === 0 ? (
+          <Text style={styles.empty}>No events yet</Text>
+        ) : (
+          log.map((e, i) => <LogRow key={i} entry={e} />)
+        )}
+      </ScrollView>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
@@ -282,6 +323,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 4,
+  },
+  buttonDelete: {
+    backgroundColor: '#FF3B30',
+    shadowColor: '#FF3B30',
+    marginBottom: 20,
   },
   buttonText: {
     color: '#fff',

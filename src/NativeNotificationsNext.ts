@@ -138,6 +138,11 @@ export interface Spec extends TurboModule {
   /** Elimina il canale. No-op su API < 26. @platform android */
   deleteNotificationChannel(channelId: string): void;
 
+  /**
+   * Elimina il token corrente.
+   * @param refresh Se true, forza lo stacco di un nuovo token.
+   */
+  deleteToken(refresh: boolean): Promise<void>;
   // ── iOS only ──────────────────────────────────────────────────────────────
 
   /**

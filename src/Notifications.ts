@@ -4,10 +4,6 @@ import type {
   NotificationChannelSpec,
 } from './NativeNotificationsNext';
 
-// ---------------------------------------------------------------------------
-// Tipi pubblici — compatibili con push-notifications-manager.ts in AppTarget
-// ---------------------------------------------------------------------------
-
 export type { NotificationPayload, NotificationChannelSpec };
 
 export type Registered = { deviceToken: string };
@@ -97,6 +93,16 @@ const ios = {
 };
 
 // ---------------------------------------------------------------------------
+// Android namespace
+// ---------------------------------------------------------------------------
+
+const android = {
+  deleteToken(refresh: boolean): Promise<void> {
+    return NativeNotificationsNext.deleteToken(refresh);
+  },
+};
+
+// ---------------------------------------------------------------------------
 // Notifications — oggetto principale, drop-in di react-native-notifications
 // ---------------------------------------------------------------------------
 
@@ -104,6 +110,7 @@ export const Notifications = {
   events,
 
   ios,
+  android,
 
   registerRemoteNotifications(): void {
     NativeNotificationsNext.registerRemoteNotifications();
